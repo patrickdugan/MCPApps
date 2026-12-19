@@ -23,7 +23,13 @@ impl McpClient {
             .stderr(std::process::Stdio::inherit())
             .kill_on_drop(true);
         if !cwd.is_empty() {
-            command.current_dir(cwd).env("PYTHONPATH", cwd);
+            command.current_dir(cwd);
+            let sep = if cfg!(windows) { ";" } else { ":" };
+            let py_path = match std::env::var("PYTHONPATH") {
+                Ok(existing) if !existing.is_empty() => format!("{cwd}{sep}{existing}"),
+                _ => cwd.to_string(),
+            };
+            command.env("PYTHONPATH", py_path);
         }
         let mut child = command.spawn().with_context(|| format!("spawning {program}"))?;
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("MCP server has no stdin"))?;
@@ -79,11 +85,86 @@ impl McpClient {
     }
 
     /// Call a tool; an `isError` result becomes an error carrying the tool's payload.
+    ///
+    /// Supports both MCP 2025-06-18 `structuredContent` responses (PocketTl0n, goblin-gdk) and
+    /// MCP 2024-11-05 JSON-in-`content[0].text` responses (`python -m wsi mcp`).
     pub async fn call_tool(&mut self, name: &str, arguments: Value) -> Result<Value> {
         let result = self.request("tools/call", json!({"name": name, "arguments": arguments})).await?;
         if result.get("isError").and_then(Value::as_bool) == Some(true) {
-            bail!("tool {name} failed: {}", result.get("structuredContent").unwrap_or(&result));
+            if let Some(sc) = result.get("structuredContent") {
+                bail!("tool {name} failed: {sc}");
+            }
+            if let Some(txt) = extract_first_text_content(&result) {
+                bail!("tool {name} failed: {txt}");
+            }
+            bail!("tool {name} failed: {result}");
         }
-        Ok(result.get("structuredContent").cloned().unwrap_or(result))
+        Ok(decode_tool_result(result))
+    }
+}
+
+fn extract_first_text_content(result: &Value) -> Option<&str> {
+    result
+        .get("content")
+        .and_then(Value::as_array)?
+        .iter()
+        .find_map(|item| {
+            if item.get("type").and_then(Value::as_str) == Some("text") {
+                item.get("text").and_then(Value::as_str)
+            } else {
+                None
+            }
+        })
+}
+
+/// Extract structured JSON from either MCP 2025-06-18 `structuredContent` or MCP 2024-11-05
+/// JSON-encoded `content[0].text` (used by `wsi/mcp_server.py`).
+pub fn decode_tool_result(result: Value) -> Value {
+    if let Some(sc) = result.get("structuredContent") {
+        if !sc.is_null() {
+            return sc.clone();
+        }
+    }
+    if let Some(txt) = extract_first_text_content(&result) {
+        if let Ok(parsed) = serde_json::from_str::<Value>(txt) {
+            return parsed;
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_structured_content_preferentially() {
+        let raw = json!({
+            "structuredContent": {"snapshot": "abc"},
+            "content": [{"type": "text", "text": "{\"snapshot\": \"fallback\"}"}],
+            "isError": false
+        });
+        assert_eq!(decode_tool_result(raw)["snapshot"], json!("abc"));
+    }
+
+    #[test]
+    fn decodes_wsi_mcp_text_json_content() {
+        let raw = json!({
+            "content": [{"type": "text", "text": "{\n  \"n_edits\": 2,\n  \"fingerprint_ok\": true\n}"}],
+            "isError": false
+        });
+        let decoded = decode_tool_result(raw);
+        assert_eq!(decoded["n_edits"], json!(2));
+        assert_eq!(decoded["fingerprint_ok"], json!(true));
+    }
+
+    #[test]
+    fn keeps_raw_result_when_text_is_not_json() {
+        let raw = json!({
+            "content": [{"type": "text", "text": "plain output"}],
+            "isError": false
+        });
+        let decoded = decode_tool_result(raw.clone());
+        assert_eq!(decoded, raw);
     }
 }

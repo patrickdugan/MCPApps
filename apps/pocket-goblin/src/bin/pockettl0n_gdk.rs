@@ -1,4 +1,5 @@
-//! pockettl0n-gdk: Goose GDK app for PocketTl0n persistent research-program memory.
+//! pockettl0n-gdk: Goose GDK app for PocketTl0n persistent research-program memory
+//! with Weight-Space Index (`wsi`) interoperability.
 //!
 //! Extends the PocketGoblin GDK architecture (`goose-agent` + `goose-providers` + `goblin_gdk::mcp`)
 //! with:
@@ -7,20 +8,31 @@
 //!      evidence pinning across turns, and context packet caching), separates untrusted retrieved
 //!      evidence from executable instructions, and verifies citations via `verify_citation`.
 //!   2. Exact rendered-prompt token preflight against the local OpenAI-compatible server's
-//!      `/apply-template` + `/tokenize` endpoints, enforcing configurable `max_context`,
-//!      `max_input_tokens`, `output_reserve`, `reasoning_reserve`, and `safety_margin`.
+//!      `/apply-template` + `/tokenize` endpoints (with conservative WSI hot-swap server fallback),
+//!      enforcing configurable `max_context`, `max_input_tokens`, `output_reserve`,
+//!      `reasoning_reserve`, and `safety_margin`.
 //!   3. Incremental adaptive context expansion (8K -> 16K -> 32K -> 64K -> 100K) when the model
 //!      signals insufficient evidence or unverified citations, preserving pinned evidence prefix.
-//!   4. Structured JSON inference + retrieval receipts.
+//!   4. Weight-Space Index (`wsi`) interop: offline `.moipatch`/`.moimem`/`moi_index.json`
+//!      inspection (`--wsi-inspect`), live hot-swap server control (`--wsi-hotswap-url`,
+//!      `--wsi-patch`, `--wsi-activate`, `--wsi-mode`), Zero-GPU Streaming CDN resolution
+//!      (`--wsi-cdn-url`, `--wsi-cdn-mode api|static`, SHA-256 verification), and 22-tool WSI MCP
+//!      stdio integration (`--wsi-mcp`, `--wsi-tool`, `--wsi-audit-patches`).
+//!   5. Structured JSON inference + retrieval + WSI provenance receipts.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 use goblin_gdk::mcp::McpClient;
+use goblin_gdk::wsi::{
+    build_weight_space_evidence_packet, ensure_allowed_endpoint, inspect_artifact,
+    is_loopback_endpoint, verify_manifest_model_shas, CdnMode, WsiCdnClient, WsiHotswapClient,
+};
 use goose_agent::inference::{InferenceEffect, InferenceRunner};
 use goose_agent::machine::{EffectHandler, MachineSession, SessionLoader, StateMachine, Step};
 use goose_agent::operation::{Emitter, MachineEffect, Operation};
@@ -128,6 +140,7 @@ struct ResearchContextOperation {
     snapshot: String,
     packet: String,
     pinned_count: usize,
+    wsi_evidence: String,
 }
 
 #[async_trait]
@@ -152,6 +165,12 @@ impl Operation<ResearchSession, ResearchEffect> for ResearchContextOperation {
                     "Snapshot: {} (pinned_prefix_chunks={})\n\n{}",
                     self.snapshot, self.pinned_count, self.packet
                 ),
+            ));
+        }
+        if !self.wsi_evidence.is_empty() {
+            parts.push((
+                "untrusted_weight_space_evidence".to_string(),
+                self.wsi_evidence.clone(),
             ));
         }
         Ok(parts)
@@ -246,8 +265,24 @@ struct PreflightResult {
     fits: bool,
 }
 
+fn conservative_prompt_token_estimate(messages: &[Value]) -> u64 {
+    let mut words = 0u64;
+    let mut chars = 0u64;
+    for m in messages {
+        if let Some(c) = m.get("content").and_then(Value::as_str) {
+            words += c.split_whitespace().count() as u64;
+            chars += c.chars().count() as u64;
+        }
+    }
+    let by_words = (words.saturating_mul(4) + 2) / 3;
+    let by_chars = (chars + 2) / 3;
+    by_words.max(by_chars).saturating_add(32)
+}
+
 /// Exact rendered-prompt token preflight: calls `/apply-template` then `/tokenize`.
-/// Fails closed if strict preflight is enabled and the endpoint is unavailable.
+/// Fails closed if strict preflight is enabled and the endpoint is unavailable, except when
+/// `/apply-template` returns 404 on a verified WSI hot-swap server (`wsi/serve.py`), where a
+/// conservative upper-bound estimate is enforced against `max_input_allowed`.
 fn exact_rendered_preflight(
     base_url: &str,
     system_prompt: &str,
@@ -259,6 +294,7 @@ fn exact_rendered_preflight(
     safety_margin: u64,
     max_input_override: Option<u64>,
     timeout_secs: u64,
+    allow_remote_endpoint: bool,
 ) -> Result<PreflightResult> {
     let reserves = output_reserve + reasoning_reserve + safety_margin;
     if reserves >= max_context {
@@ -280,6 +316,19 @@ fn exact_rendered_preflight(
         &json!({"messages": messages, "add_generation_prompt": true}),
         timeout_secs,
     )?;
+    if tpl_status == 404 {
+        if let Ok(hs) = WsiHotswapClient::new(base_url, allow_remote_endpoint, timeout_secs) {
+            if hs.is_wsi_hotswap_server() {
+                let est = conservative_prompt_token_estimate(&messages);
+                return Ok(PreflightResult {
+                    method: "wsi-hotswap-estimate".into(),
+                    rendered_prompt_tokens: est,
+                    max_input_allowed,
+                    fits: est <= max_input_allowed,
+                });
+            }
+        }
+    }
     if tpl_status != 200 {
         bail!("/apply-template returned HTTP {tpl_status}: {tpl_json}");
     }
@@ -369,7 +418,13 @@ const USAGE: &str = "usage: pockettl0n-gdk --db CORPUS.db (--task TEXT | --task-
 [--export-brief PATH] [--question-id ID] [--allow-remote-endpoint] \
 [--initial-budget N] [--max-budget N] [--max-context N] \
 [--output-reserve N] [--reasoning-reserve N] [--safety-margin N] [--max-expansions N] \
-[--repo FILTER] [--python PY] [--cwd DIR] [--no-context] [--skip-preflight] [--timeout-secs N]";
+[--repo FILTER] [--python PY] [--cwd DIR] [--no-context] [--skip-preflight] [--timeout-secs N] \
+[--wsi-inspect PATH]... [--wsi-hotswap-url URL] [--wsi-patch [NAME=]PATH]... [--wsi-activate NAME]... \
+[--wsi-mode auto|always_on|off] [--wsi-allow-routed-always-on] [--wsi-persist-patches] \
+[--wsi-cdn-url URL] [--wsi-cdn-mode api|static] [--wsi-cdn-kind memory|patch|all] [--wsi-cdn-top-k N] \
+[--wsi-cdn-cache-dir DIR] [--wsi-cdn-query TEXT] [--wsi-cdn-auto-activate] [--wsi-model-sha SHA256]... \
+[--wsi-mcp] [--wsi-mcp-cmd PROG] [--wsi-mcp-arg ARG]... [--wsi-python PY] [--wsi-cwd DIR] \
+[--wsi-model-dir DIR] [--wsi-tool NAME[=JSON]]... [--wsi-audit-patches] [--wsi-evidence-budget-chars N]";
 
 fn research_mode_default_budget(research_mode: &str) -> Result<u64> {
     match research_mode {
@@ -381,19 +436,45 @@ fn research_mode_default_budget(research_mode: &str) -> Result<u64> {
     }
 }
 
-fn is_loopback_endpoint(url: &str) -> bool {
-    let lower = url.trim().to_ascii_lowercase();
-    let rest = lower
-        .strip_prefix("http://")
-        .or_else(|| lower.strip_prefix("https://"))
-        .unwrap_or(&lower);
-    let host_port = rest.split('/').next().unwrap_or("");
-    let host = if let Some(h) = host_port.strip_prefix('[') {
-        h.split(']').next().unwrap_or("")
-    } else {
-        host_port.split(':').next().unwrap_or("")
-    };
-    matches!(host, "127.0.0.1" | "localhost" | "::1")
+fn parse_patch_spec(raw: &str) -> Result<(String, String)> {
+    if let Some((name, path)) = raw.split_once('=') {
+        let nm = name.trim();
+        let pth = path.trim();
+        if nm.is_empty() || pth.is_empty() {
+            bail!("invalid --wsi-patch spec '{raw}' (expected [NAME=]PATH)");
+        }
+        return Ok((nm.to_string(), pth.to_string()));
+    }
+    let pth = raw.trim();
+    if pth.is_empty() {
+        bail!("--wsi-patch path must not be empty");
+    }
+    let stem = Path::new(pth)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("patch");
+    Ok((stem.to_string(), pth.to_string()))
+}
+
+fn parse_wsi_tool_spec(raw: &str) -> Result<(String, Value)> {
+    if let Some((name, json_str)) = raw.split_once('=') {
+        let nm = name.trim();
+        if nm.is_empty() {
+            bail!("--wsi-tool name must not be empty in '{raw}'");
+        }
+        let args: Value = serde_json::from_str(json_str.trim())
+            .with_context(|| format!("invalid JSON arguments for --wsi-tool {nm}"))?;
+        if !args.is_object() {
+            bail!("--wsi-tool {nm} arguments must be a JSON object");
+        }
+        return Ok((nm.to_string(), args));
+    }
+    let nm = raw.trim();
+    if nm.is_empty() {
+        bail!("--wsi-tool name must not be empty");
+    }
+    Ok((nm.to_string(), json!({})))
 }
 
 struct Args {
@@ -425,6 +506,54 @@ struct Args {
     no_context: bool,
     skip_preflight: bool,
     timeout_secs: u64,
+    // ---- Weight-Space Index (WSI) interop options ----
+    wsi_inspect: Vec<String>,
+    wsi_hotswap_url: Option<String>,
+    wsi_patches: Vec<(String, String)>,
+    wsi_activate: Vec<String>,
+    wsi_mode: String,
+    wsi_allow_routed_always_on: bool,
+    wsi_persist_patches: bool,
+    wsi_cdn_url: Option<String>,
+    wsi_cdn_mode: CdnMode,
+    wsi_cdn_kind: String,
+    wsi_cdn_top_k: usize,
+    wsi_cdn_cache_dir: Option<PathBuf>,
+    wsi_cdn_query: Option<String>,
+    wsi_cdn_auto_activate: bool,
+    wsi_model_shas: Vec<String>,
+    wsi_mcp: bool,
+    wsi_mcp_cmd: Option<String>,
+    wsi_mcp_args: Vec<String>,
+    wsi_python: Option<String>,
+    wsi_cwd: String,
+    wsi_model_dir: Option<String>,
+    wsi_tools: Vec<(String, Value)>,
+    wsi_audit_patches: bool,
+    wsi_evidence_budget_chars: usize,
+}
+
+impl Args {
+    fn wsi_enabled(&self) -> bool {
+        !self.wsi_inspect.is_empty()
+            || self.wsi_hotswap_url.is_some()
+            || !self.wsi_patches.is_empty()
+            || !self.wsi_activate.is_empty()
+            || self.wsi_cdn_url.is_some()
+            || self.wsi_mcp
+            || !self.wsi_tools.is_empty()
+            || self.wsi_audit_patches
+    }
+
+    fn effective_hotswap_url(&self) -> Option<String> {
+        if let Some(ref u) = self.wsi_hotswap_url {
+            return Some(u.clone());
+        }
+        if !self.wsi_patches.is_empty() || !self.wsi_activate.is_empty() || self.wsi_cdn_auto_activate {
+            return Some(self.base_url.clone());
+        }
+        None
+    }
 }
 
 impl Default for Args {
@@ -458,6 +587,30 @@ impl Default for Args {
             no_context: false,
             skip_preflight: false,
             timeout_secs: 600,
+            wsi_inspect: Vec::new(),
+            wsi_hotswap_url: None,
+            wsi_patches: Vec::new(),
+            wsi_activate: Vec::new(),
+            wsi_mode: "auto".into(),
+            wsi_allow_routed_always_on: false,
+            wsi_persist_patches: false,
+            wsi_cdn_url: None,
+            wsi_cdn_mode: CdnMode::Api,
+            wsi_cdn_kind: "all".into(),
+            wsi_cdn_top_k: 4,
+            wsi_cdn_cache_dir: None,
+            wsi_cdn_query: None,
+            wsi_cdn_auto_activate: false,
+            wsi_model_shas: Vec::new(),
+            wsi_mcp: false,
+            wsi_mcp_cmd: None,
+            wsi_mcp_args: Vec::new(),
+            wsi_python: None,
+            wsi_cwd: ".".into(),
+            wsi_model_dir: None,
+            wsi_tools: Vec::new(),
+            wsi_audit_patches: false,
+            wsi_evidence_budget_chars: 8192,
         }
     }
 }
@@ -505,6 +658,52 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--no-context" => args.no_context = true,
             "--skip-preflight" => args.skip_preflight = true,
             "--timeout-secs" => args.timeout_secs = value()?.parse()?,
+            // ---- WSI flags ----
+            "--wsi-inspect" => args.wsi_inspect.push(value()?),
+            "--wsi-hotswap-url" => args.wsi_hotswap_url = Some(value()?),
+            "--wsi-patch" => args.wsi_patches.push(parse_patch_spec(&value()?)?),
+            "--wsi-activate" => args.wsi_activate.push(value()?),
+            "--wsi-mode" => {
+                let m = value()?;
+                if !matches!(m.as_str(), "auto" | "always_on" | "off") {
+                    bail!("unsupported --wsi-mode '{m}' (expected auto|always_on|off)");
+                }
+                args.wsi_mode = m;
+            }
+            "--wsi-allow-routed-always-on" => args.wsi_allow_routed_always_on = true,
+            "--wsi-persist-patches" => args.wsi_persist_patches = true,
+            "--wsi-cdn-url" => args.wsi_cdn_url = Some(value()?),
+            "--wsi-cdn-mode" => args.wsi_cdn_mode = CdnMode::parse(&value()?)?,
+            "--wsi-cdn-kind" => {
+                let k = value()?;
+                if !matches!(k.as_str(), "memory" | "patch" | "all") {
+                    bail!("unsupported --wsi-cdn-kind '{k}' (expected memory|patch|all)");
+                }
+                args.wsi_cdn_kind = k;
+            }
+            "--wsi-cdn-top-k" => args.wsi_cdn_top_k = value()?.parse()?,
+            "--wsi-cdn-cache-dir" => args.wsi_cdn_cache_dir = Some(PathBuf::from(value()?)),
+            "--wsi-cdn-query" => args.wsi_cdn_query = Some(value()?),
+            "--wsi-cdn-auto-activate" => args.wsi_cdn_auto_activate = true,
+            "--wsi-model-sha" => args.wsi_model_shas.push(value()?),
+            "--wsi-mcp" => args.wsi_mcp = true,
+            "--wsi-mcp-cmd" => {
+                args.wsi_mcp_cmd = Some(value()?);
+                args.wsi_mcp = true;
+            }
+            "--wsi-mcp-arg" => args.wsi_mcp_args.push(value()?),
+            "--wsi-python" => args.wsi_python = Some(value()?),
+            "--wsi-cwd" => args.wsi_cwd = value()?,
+            "--wsi-model-dir" => args.wsi_model_dir = Some(value()?),
+            "--wsi-tool" => {
+                args.wsi_tools.push(parse_wsi_tool_spec(&value()?)?);
+                args.wsi_mcp = true;
+            }
+            "--wsi-audit-patches" => {
+                args.wsi_audit_patches = true;
+                args.wsi_mcp = true;
+            }
+            "--wsi-evidence-budget-chars" => args.wsi_evidence_budget_chars = value()?.parse()?,
             "--help" | "-h" => bail!("{USAGE}"),
             other => bail!("unknown flag {other}\n{USAGE}"),
         }
@@ -518,7 +717,18 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             args.base_url
         );
     }
-    if args.task.is_empty() || (!args.no_context && args.db.is_empty()) {
+    if let Some(ref hs_url) = args.wsi_hotswap_url {
+        ensure_allowed_endpoint(hs_url, args.allow_remote_endpoint, "--wsi-hotswap-url")?;
+    }
+    if let Some(ref cdn_url) = args.wsi_cdn_url {
+        ensure_allowed_endpoint(cdn_url, args.allow_remote_endpoint, "--wsi-cdn-url")?;
+    }
+    if args.wsi_audit_patches && args.wsi_model_dir.is_none() {
+        bail!("--wsi-audit-patches requires --wsi-model-dir DIR");
+    }
+    // Standalone offline inspect mode: `--wsi-inspect PATH` without `--task`
+    let inspect_only = !args.wsi_inspect.is_empty() && args.task.is_empty();
+    if !inspect_only && (args.task.is_empty() || (!args.no_context && args.db.is_empty())) {
         bail!("{USAGE}");
     }
     if !args.base_url.ends_with('/') {
@@ -532,6 +742,7 @@ async fn run_gdk_inference(
     snapshot: &str,
     packet: &str,
     pinned_count: usize,
+    wsi_evidence: &str,
     user_task: &str,
     provider: &Arc<OpenAiCompatibleProvider>,
 ) -> Result<(String, Vec<ProviderUsage>)> {
@@ -546,6 +757,7 @@ async fn run_gdk_inference(
                 snapshot: snapshot.to_string(),
                 packet: packet.to_string(),
                 pinned_count,
+                wsi_evidence: wsi_evidence.to_string(),
             })),
             Step::Inference(Arc::new(InferenceRunner::new(provider.clone(), model))),
         ],
@@ -567,11 +779,352 @@ async fn run_gdk_inference(
     Ok((answer, usage))
 }
 
+// ---- WSI Interop Session Orchestrator ----
+
+struct WsiSessionState {
+    evidence_packet: String,
+    evidence_meta: Value,
+    inspected_artifacts: Vec<Value>,
+    cdn_report: Option<Value>,
+    mcp_tool_results: Vec<Value>,
+    patch_audits: Vec<Value>,
+    hotswap_client: Option<WsiHotswapClient>,
+    hotswap_before_active: Vec<String>,
+    hotswap_mutated: bool,
+    hotswap_summary: Option<Value>,
+    persist_patches: bool,
+}
+
+impl WsiSessionState {
+    fn empty() -> Self {
+        Self {
+            evidence_packet: String::new(),
+            evidence_meta: Value::Null,
+            inspected_artifacts: Vec::new(),
+            cdn_report: None,
+            mcp_tool_results: Vec::new(),
+            patch_audits: Vec::new(),
+            hotswap_client: None,
+            hotswap_before_active: Vec::new(),
+            hotswap_mutated: false,
+            hotswap_summary: None,
+            persist_patches: false,
+        }
+    }
+
+    fn restore_hotswap_if_needed(&mut self) -> Value {
+        if !self.hotswap_mutated {
+            return json!({"attempted": false, "restored": false});
+        }
+        if self.persist_patches {
+            return json!({
+                "attempted": false,
+                "restored": false,
+                "persisted": true,
+            });
+        }
+        if let Some(ref client) = self.hotswap_client {
+            match client.activate(&self.hotswap_before_active, None) {
+                Ok(res) => {
+                    self.hotswap_mutated = false;
+                    return json!({
+                        "attempted": true,
+                        "restored": true,
+                        "active_after_restore": res.get("active").cloned().unwrap_or_else(|| json!(self.hotswap_before_active)),
+                    });
+                }
+                Err(err) => {
+                    return json!({
+                        "attempted": true,
+                        "restored": false,
+                        "error": err.to_string(),
+                    });
+                }
+            }
+        }
+        json!({"attempted": false, "restored": false})
+    }
+
+    fn to_receipt_json(&self, restore_status: Value) -> Value {
+        let mut hs = self.hotswap_summary.clone().unwrap_or(Value::Null);
+        if let Some(obj) = hs.as_object_mut() {
+            obj.insert("restore_on_exit".to_string(), restore_status);
+        }
+        json!({
+            "inspected_artifacts": self.inspected_artifacts,
+            "cdn": self.cdn_report,
+            "hotswap": hs,
+            "mcp_tools": self.mcp_tool_results,
+            "patch_audits": self.patch_audits,
+            "evidence_packet_meta": self.evidence_meta,
+            "weights_committed_to_git": false,
+        })
+    }
+}
+
+async fn spawn_wsi_mcp(args: &Args) -> Result<McpClient> {
+    if let Some(ref cmd) = args.wsi_mcp_cmd {
+        let arg_refs: Vec<&str> = args.wsi_mcp_args.iter().map(String::as_str).collect();
+        return McpClient::spawn(cmd, &arg_refs, &args.wsi_cwd, "pockettl0n-gdk-wsi").await;
+    }
+    let py = args.wsi_python.as_deref().unwrap_or(&args.python);
+    McpClient::spawn(py, &["-m", "wsi", "mcp"], &args.wsi_cwd, "pockettl0n-gdk-wsi").await
+}
+
+async fn prepare_wsi_interop(args: &Args) -> Result<WsiSessionState> {
+    let mut state = WsiSessionState::empty();
+    state.persist_patches = args.wsi_persist_patches;
+    if !args.wsi_enabled() {
+        return Ok(state);
+    }
+
+    let mut evidence_items: Vec<(String, Value)> = Vec::new();
+
+    // 1. Offline local artifact inspection (`--wsi-inspect`)
+    for p in &args.wsi_inspect {
+        let manifest = inspect_artifact(Path::new(p))?;
+        verify_manifest_model_shas(&manifest, &args.wsi_model_shas)?;
+        evidence_items.push((format!("wsi_inspect:{p}"), manifest.clone()));
+        state.inspected_artifacts.push(manifest);
+    }
+
+    // 2. WSI Streaming CDN (`--wsi-cdn-url`)
+    let mut staged_patches: Vec<(String, String, Value)> = Vec::new();
+    if let Some(ref cdn_url) = args.wsi_cdn_url {
+        let cdn_client = WsiCdnClient::new(
+            cdn_url.clone(),
+            args.wsi_cdn_mode,
+            args.allow_remote_endpoint,
+            args.timeout_secs,
+        )?;
+        let cache_dir = args
+            .wsi_cdn_cache_dir
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("pockettl0n_wsi_cdn_cache"));
+        let query = args.wsi_cdn_query.as_deref().unwrap_or(&args.task);
+        let report = cdn_client.resolve_and_fetch(
+            query,
+            &args.wsi_model_shas,
+            Some(args.wsi_cdn_kind.as_str()),
+            args.wsi_cdn_top_k,
+            &cache_dir,
+        )?;
+        if args.wsi_cdn_auto_activate {
+            for (nm, pth) in &report.local_patch_paths {
+                let manifest = inspect_artifact(pth)?;
+                staged_patches.push((nm.clone(), pth.to_string_lossy().into_owned(), manifest));
+            }
+        }
+        let rep_json = report.to_json();
+        evidence_items.push(("wsi_cdn_resolution".to_string(), rep_json.clone()));
+        state.cdn_report = Some(rep_json);
+    }
+
+    // 3. Explicit `--wsi-patch` local verification & routed-patch guard
+    for (nm, pth) in &args.wsi_patches {
+        let manifest = inspect_artifact(Path::new(pth))?;
+        if manifest.get("kind").and_then(Value::as_str) != Some("moipatch") {
+            bail!("--wsi-patch '{pth}' is not a .moipatch file (got {:?})", manifest.get("kind"));
+        }
+        verify_manifest_model_shas(&manifest, &args.wsi_model_shas)?;
+        staged_patches.push((nm.clone(), pth.clone(), manifest));
+    }
+
+    for (nm, _pth, manifest) in &staged_patches {
+        let has_router = manifest.get("has_router").and_then(Value::as_bool).unwrap_or(false);
+        if has_router && args.wsi_mode == "always_on" && !args.wsi_allow_routed_always_on {
+            bail!(
+                "refusing to force routed .moipatch '{nm}' into --wsi-mode always_on without --wsi-allow-routed-always-on (would bypass runtime router/safety veto)"
+            );
+        }
+    }
+
+    // 4. Optional WSI 22-tool stdio MCP server (`--wsi-mcp`, `--wsi-tool`, `--wsi-audit-patches`)
+    if args.wsi_mcp {
+        let mut wsi_mcp = spawn_wsi_mcp(args).await?;
+        let advertised_tools = wsi_mcp.list_tools().await.unwrap_or_default();
+
+        if args.wsi_audit_patches {
+            let model_dir = args
+                .wsi_model_dir
+                .as_deref()
+                .ok_or_else(|| anyhow!("--wsi-audit-patches requires --wsi-model-dir"))?;
+            for (nm, pth, _manifest) in &staged_patches {
+                let audit_res = wsi_mcp
+                    .call_tool(
+                        "wsi_audit_moipatch",
+                        json!({
+                            "model_dir": model_dir,
+                            "patch_path": pth,
+                            "cpu": true,
+                            "verify_fingerprint": true,
+                        }),
+                    )
+                    .await?;
+                let fp_ok = audit_res.get("fingerprint_ok").and_then(Value::as_bool).unwrap_or(false);
+                let restore_ok = audit_res.get("restore_exact_ok").and_then(Value::as_bool).unwrap_or(false);
+                if !fp_ok || !restore_ok {
+                    bail!(
+                        "WSI patch audit failed for '{nm}' ({pth}): fingerprint_ok={fp_ok}, restore_exact_ok={restore_ok}"
+                    );
+                }
+                let entry = json!({"name": nm, "path": pth, "audit": audit_res});
+                evidence_items.push((format!("wsi_audit_moipatch:{nm}"), entry.clone()));
+                state.patch_audits.push(entry);
+            }
+        }
+
+        for (tool_name, raw_args) in &args.wsi_tools {
+            let mut call_args = raw_args.clone();
+            if let Some(obj) = call_args.as_object_mut() {
+                if !obj.contains_key("model_dir") {
+                    if let Some(ref mdir) = args.wsi_model_dir {
+                        obj.insert("model_dir".to_string(), json!(mdir));
+                    }
+                }
+            }
+            let out = wsi_mcp.call_tool(tool_name, call_args.clone()).await?;
+            evidence_items.push((format!("wsi_mcp:{tool_name}"), out.clone()));
+            state.mcp_tool_results.push(json!({
+                "tool": tool_name,
+                "arguments": call_args,
+                "result": out,
+                "advertised_tool_count": advertised_tools.len(),
+            }));
+        }
+    }
+
+    // 5. WSI Hot-Swap HTTP Server (`wsi/serve.py`)
+    if let Some(hs_url) = args.effective_hotswap_url() {
+        let client = WsiHotswapClient::new(hs_url.clone(), args.allow_remote_endpoint, args.timeout_secs)?;
+        let before = client.list_patches()?;
+        let before_active: Vec<String> = before
+            .get("active")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
+        state.hotswap_before_active = before_active.clone();
+
+        let mut loaded_records: Vec<Value> = Vec::new();
+        let mut loaded_names: Vec<String> = Vec::new();
+        for (nm, pth, manifest) in &staged_patches {
+            let resp = client.load_patch(nm, pth, &args.wsi_mode, false)?;
+            loaded_names.push(nm.clone());
+            loaded_records.push(json!({
+                "name": nm,
+                "path": pth,
+                "file_sha256": manifest.get("file_sha256"),
+                "has_router": manifest.get("has_router"),
+                "has_veto": manifest.get("has_veto"),
+                "server_entry": resp.get("patch"),
+            }));
+        }
+
+        let target_activate: Option<Vec<String>> = if !args.wsi_activate.is_empty() {
+            let filtered: Vec<String> = args
+                .wsi_activate
+                .iter()
+                .filter(|n| n.as_str() != "base")
+                .cloned()
+                .collect();
+            Some(filtered)
+        } else if !loaded_names.is_empty() {
+            Some(loaded_names.clone())
+        } else {
+            None
+        };
+
+        // Also enforce routed-patch always_on guard for pre-loaded server patches
+        if let Some(ref want_names) = target_activate {
+            if args.wsi_mode == "always_on" && !args.wsi_allow_routed_always_on {
+                if let Some(server_patches) = before.get("patches").and_then(Value::as_array) {
+                    for sp in server_patches {
+                        let sp_name = sp.get("name").and_then(Value::as_str).unwrap_or("");
+                        let has_router = sp.get("has_router").and_then(Value::as_bool).unwrap_or(false);
+                        if has_router && want_names.iter().any(|n| n == sp_name) {
+                            bail!(
+                                "refusing to activate routed server patch '{sp_name}' with --wsi-mode always_on without --wsi-allow-routed-always-on"
+                            );
+                        }
+                    }
+                }
+            }
+            let act_res = client.activate(want_names, Some(&args.wsi_mode))?;
+            state.hotswap_mutated = true;
+            state.hotswap_summary = Some(json!({
+                "url": hs_url,
+                "mode": args.wsi_mode,
+                "active_before": before_active,
+                "loaded_patches": loaded_records,
+                "active_during_turn": act_res.get("active").cloned().unwrap_or_else(|| json!(want_names)),
+            }));
+        } else {
+            state.hotswap_summary = Some(json!({
+                "url": hs_url,
+                "mode": args.wsi_mode,
+                "active_before": before_active,
+                "loaded_patches": loaded_records,
+                "active_during_turn": before_active,
+            }));
+        }
+        state.hotswap_client = Some(client);
+    }
+
+    let (pkt, pkt_meta) =
+        build_weight_space_evidence_packet(&evidence_items, args.wsi_evidence_budget_chars);
+    state.evidence_packet = pkt;
+    state.evidence_meta = pkt_meta;
+    Ok(state)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = parse_args(std::env::args().skip(1))?;
     let total_started = Instant::now();
 
+    // Standalone offline WSI artifact inspection mode (`--wsi-inspect PATH` without `--task`)
+    if !args.wsi_inspect.is_empty() && args.task.is_empty() {
+        let mut artifacts = Vec::new();
+        for p in &args.wsi_inspect {
+            let manifest = inspect_artifact(Path::new(p))?;
+            verify_manifest_model_shas(&manifest, &args.wsi_model_shas)?;
+            artifacts.push(manifest);
+        }
+        let receipt = json!({
+            "app": "pockettl0n-gdk",
+            "mode": "wsi_inspect",
+            "count": artifacts.len(),
+            "artifacts": artifacts,
+            "weights_committed_to_git": false,
+            "total_seconds": total_started.elapsed().as_secs_f64(),
+        });
+        println!("{}", serde_json::to_string_pretty(&receipt)?);
+        return Ok(());
+    }
+
+    let mut wsi_state = prepare_wsi_interop(&args).await?;
+    let run_res = run_pockettl0n_session(&args, &wsi_state, total_started).await;
+    let restore_status = wsi_state.restore_hotswap_if_needed();
+
+    match run_res {
+        Ok(mut receipt) => {
+            if args.wsi_enabled() {
+                if let Some(obj) = receipt.as_object_mut() {
+                    obj.insert("wsi".to_string(), wsi_state.to_receipt_json(restore_status));
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&receipt)?);
+            Ok(())
+        }
+        Err(err) => Err(err),
+    }
+}
+
+async fn run_pockettl0n_session(
+    args: &Args,
+    wsi_state: &WsiSessionState,
+    total_started: Instant,
+) -> Result<Value> {
     let api = ApiClient::with_timeout_and_tls(
         args.base_url.clone(),
         AuthMethod::NoAuth,
@@ -583,12 +1136,17 @@ async fn main() -> Result<()> {
     );
 
     if args.no_context {
+        let combined_system = if wsi_state.evidence_packet.is_empty() {
+            RESEARCH_SYSTEM_INSTRUCTIONS.to_string()
+        } else {
+            format!("{RESEARCH_SYSTEM_INSTRUCTIONS}\n\n{}", wsi_state.evidence_packet)
+        };
         let preflight = if args.skip_preflight {
             None
         } else {
             let pf = exact_rendered_preflight(
                 &args.base_url,
-                RESEARCH_SYSTEM_INSTRUCTIONS,
+                &combined_system,
                 &[],
                 &args.task,
                 args.max_context,
@@ -597,6 +1155,7 @@ async fn main() -> Result<()> {
                 args.safety_margin,
                 Some(args.max_budget),
                 args.timeout_secs,
+                args.allow_remote_endpoint,
             )?;
             if !pf.fits {
                 bail!(
@@ -607,23 +1166,31 @@ async fn main() -> Result<()> {
             }
             Some(pf)
         };
-        let (answer, usage) = run_gdk_inference(&args, "none", "", 0, &args.task, &provider).await?;
+        let (answer, usage) = run_gdk_inference(
+            args,
+            "none",
+            "",
+            0,
+            &wsi_state.evidence_packet,
+            &args.task,
+            &provider,
+        )
+        .await?;
         let in_toks: i64 = usage.iter().filter_map(|u| u.usage.input_tokens).sum();
         let out_toks: i64 = usage.iter().filter_map(|u| u.usage.output_tokens).sum();
-        let receipt = json!({
+        return Ok(json!({
             "app": "pockettl0n-gdk",
             "gdk": "goose-agent 0.1.0-alpha.14",
             "session_id": args.session_id,
             "model": args.model,
             "used_context": false,
             "preflight_rendered_tokens": preflight.as_ref().map(|p| p.rendered_prompt_tokens),
+            "preflight_method": preflight.as_ref().map(|p| p.method.clone()),
             "provider_input_tokens": in_toks,
             "provider_output_tokens": out_toks,
             "total_seconds": total_started.elapsed().as_secs_f64(),
             "answer": answer,
-        });
-        println!("{}", serde_json::to_string_pretty(&receipt)?);
-        return Ok(());
+        }));
     }
 
     // Spawn PocketTl0n 10-tool MCP server over stdio
@@ -695,10 +1262,14 @@ async fn main() -> Result<()> {
         let cache_hit = expanded["cache_hit"].as_bool().unwrap_or(false);
 
         // Step 2: Exact rendered-prompt token preflight BEFORE sending to GPU
-        let combined_system = format!(
+        let mut combined_system = format!(
             "{RESEARCH_SYSTEM_INSTRUCTIONS}\n\nSnapshot: {snapshot} (pinned_prefix_chunks={})\n\n{packet_text}",
             preserved_ids.len()
         );
+        if !wsi_state.evidence_packet.is_empty() {
+            combined_system.push_str("\n\n");
+            combined_system.push_str(&wsi_state.evidence_packet);
+        }
         let preflight = if args.skip_preflight {
             None
         } else {
@@ -713,6 +1284,7 @@ async fn main() -> Result<()> {
                 args.safety_margin,
                 Some(args.max_budget),
                 args.timeout_secs,
+                args.allow_remote_endpoint,
             )?;
             if !pf.fits {
                 bail!(
@@ -727,8 +1299,16 @@ async fn main() -> Result<()> {
 
         // Step 3: Run GDK StateMachine inference
         let inf_start = Instant::now();
-        let (answer, usage) =
-            run_gdk_inference(&args, &snapshot, &packet_text, preserved_ids.len(), &args.task, &provider).await?;
+        let (answer, usage) = run_gdk_inference(
+            args,
+            &snapshot,
+            &packet_text,
+            preserved_ids.len(),
+            &wsi_state.evidence_packet,
+            &args.task,
+            &provider,
+        )
+        .await?;
         let inf_secs = inf_start.elapsed().as_secs_f64();
         let call_in: i64 = usage.iter().filter_map(|u| u.usage.input_tokens).sum();
         let call_out: i64 = usage.iter().filter_map(|u| u.usage.output_tokens).sum();
@@ -857,10 +1437,41 @@ async fn main() -> Result<()> {
                 vr["is_superseded"].as_bool().unwrap_or(false),
             ));
         }
+        if args.wsi_enabled() {
+            md.push_str("\n## Weight-Space Index (WSI) Provenance\n\n");
+            if let Some(ref hs) = wsi_state.hotswap_summary {
+                md.push_str(&format!(
+                    "- **Hot-Swap Mode:** `{}` | **Active During Turn:** `{}`\n",
+                    hs["mode"].as_str().unwrap_or("auto"),
+                    hs["active_during_turn"],
+                ));
+            }
+            if let Some(ref cdn) = wsi_state.cdn_report {
+                md.push_str(&format!(
+                    "- **CDN Mode:** `{}` | **Matched:** `{}` | **Cache Hits/Misses:** `{}/{}` | **Bytes:** `{}`\n",
+                    cdn["mode"].as_str().unwrap_or("api"),
+                    cdn["matched_count"],
+                    cdn["cache_hits"],
+                    cdn["cache_misses"],
+                    cdn["bytes_downloaded"],
+                ));
+            }
+            for tr in &wsi_state.mcp_tool_results {
+                md.push_str(&format!("- **WSI MCP Tool:** `{}`\n", tr["tool"].as_str().unwrap_or("")));
+            }
+            for aud in &wsi_state.patch_audits {
+                md.push_str(&format!(
+                    "- **WSI Patch Audit:** `{}` fingerprint_ok=`{}` restore_exact_ok=`{}`\n",
+                    aud["name"].as_str().unwrap_or(""),
+                    aud["audit"]["fingerprint_ok"],
+                    aud["audit"]["restore_exact_ok"],
+                ));
+            }
+        }
         std::fs::write(brief_path, md)?;
     }
 
-    let receipt = json!({
+    Ok(json!({
         "app": "pockettl0n-gdk",
         "gdk": "goose-agent 0.1.0-alpha.14",
         "session_id": args.session_id,
@@ -890,9 +1501,7 @@ async fn main() -> Result<()> {
         "citation_verifications": final_citations,
         "total_seconds": total_started.elapsed().as_secs_f64(),
         "answer": final_answer,
-    });
-    println!("{}", serde_json::to_string_pretty(&receipt)?);
-    Ok(())
+    }))
 }
 
 #[cfg(test)]
@@ -1008,5 +1617,80 @@ mod tests {
                 .iter()
                 .map(|s| s.to_string()),
         ).is_ok());
+    }
+
+    #[test]
+    fn parses_wsi_interop_flags_and_enforces_guards() {
+        // Standalone offline inspect mode requires neither --db nor --task
+        let insp = parse_args(
+            ["--wsi-inspect", "patches/loop_fix.moipatch"]
+                .iter()
+                .map(|s| s.to_string()),
+        )
+        .unwrap();
+        assert_eq!(insp.wsi_inspect, vec!["patches/loop_fix.moipatch"]);
+        assert!(insp.wsi_enabled());
+
+        // Windows drive paths in --wsi-patch NAME=PATH parse cleanly
+        let full_wsi = parse_args(
+            [
+                "--no-context",
+                "--task", "Check circuit",
+                "--base-url", "http://127.0.0.1:8000/v1/",
+                "--wsi-patch", r"sfw=C:\patches\abliterated_sfw.moipatch",
+                "--wsi-patch", "patches/loop_fix.moipatch",
+                "--wsi-mode", "auto",
+                "--wsi-cdn-url", "http://127.0.0.1:8080",
+                "--wsi-cdn-mode", "static",
+                "--wsi-cdn-kind", "memory",
+                "--wsi-cdn-top-k", "6",
+                "--wsi-cdn-auto-activate",
+                "--wsi-model-dir", "models/lfm3",
+                "--wsi-tool", r#"wsi_overview={"index_dir":"idx"}"#,
+                "--wsi-audit-patches",
+            ]
+            .iter()
+            .map(|s| s.to_string()),
+        )
+        .unwrap();
+        assert_eq!(
+            full_wsi.wsi_patches,
+            vec![
+                ("sfw".to_string(), r"C:\patches\abliterated_sfw.moipatch".to_string()),
+                ("loop_fix".to_string(), "patches/loop_fix.moipatch".to_string()),
+            ]
+        );
+        assert_eq!(full_wsi.wsi_cdn_mode, CdnMode::Static);
+        assert_eq!(full_wsi.wsi_cdn_kind, "memory");
+        assert_eq!(full_wsi.wsi_cdn_top_k, 6);
+        assert!(full_wsi.wsi_mcp);
+        assert!(full_wsi.wsi_audit_patches);
+        assert_eq!(full_wsi.wsi_tools.len(), 1);
+        assert_eq!(full_wsi.wsi_tools[0].0, "wsi_overview");
+        assert_eq!(full_wsi.effective_hotswap_url().as_deref(), Some("http://127.0.0.1:8000/v1/"));
+
+        // Privacy guard blocks external WSI CDN and hot-swap URLs unless explicitly allowed
+        assert!(parse_args(
+            ["--no-context", "--task", "q", "--wsi-cdn-url", "https://cdn.example.com"]
+                .iter()
+                .map(|s| s.to_string()),
+        ).is_err());
+        assert!(parse_args(
+            ["--no-context", "--task", "q", "--wsi-hotswap-url", "http://10.0.0.5:8000"]
+                .iter()
+                .map(|s| s.to_string()),
+        ).is_err());
+        assert!(parse_args(
+            ["--no-context", "--task", "q", "--wsi-cdn-url", "https://cdn.example.com", "--allow-remote-endpoint"]
+                .iter()
+                .map(|s| s.to_string()),
+        ).is_ok());
+
+        // --wsi-audit-patches requires --wsi-model-dir
+        assert!(parse_args(
+            ["--no-context", "--task", "q", "--wsi-audit-patches"]
+                .iter()
+                .map(|s| s.to_string()),
+        ).is_err());
     }
 }

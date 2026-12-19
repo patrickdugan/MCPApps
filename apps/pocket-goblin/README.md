@@ -99,3 +99,31 @@ python MCP/goose_gdk_app/ci_acp_smoke.py target/release/goblin-gdk
 ## receipt-goblin
 
 The crate's second binary, `receipt-goblin`, checks a write-up's numeric claims against the JSON receipts they came from, using the Receipt Goblin MCP server ([`MCP/receipt_goblin`](../receipt_goblin)). Its state machine puts a certify `Operation` ahead of the packet operation and `InferenceRunner`. The certify step runs after the model links a claim to a packet leaf. It asks once for a repair when the answer names no leaf, and otherwise has the server compare the claimed number with the leaf's value. Its MCP client is the library module `src/mcp.rs`. [`receipt_smoke.py`](receipt_smoke.py) runs it in CI against a scripted endpoint and checks verdicts, the repair path, blind packets and resume.
+
+## pockettl0n-gdk & Weight-Space Index (`wsi`) interop
+
+The crate's third binary, `pockettl0n-gdk`, connects PocketTl0n's persistent research-corpus MCP server (`MCP.PocketTl0n.server`) to a Goose GDK `StateMachine` with exact rendered-prompt preflight, incremental context expansion, citation verification, and native [`weight-space-index`](https://github.com/patrickdugan/weight-space-index) interoperability via the zero-dependency Rust module `src/wsi.rs`:
+
+- **Offline artifact inspection (`--wsi-inspect PATH`):** pure-Rust safetensors header parsing and FIPS 180-4 SHA-256 verification for `.moipatch` (`moipatch/1`, `moipatch/1.1`), `.moimem` (`moimem/1`), `moi_index.json` (`wsi-moi-index/1`), and `wsi_baked_patches.json` with zero Python/PyTorch dependencies.
+- **Live hot-swap server (`--wsi-hotswap-url`, `--wsi-patch [NAME=]PATH`, `--wsi-activate NAME`, `--wsi-mode auto|always_on|off`):** speaks to `wsi/serve.py` (`python -m wsi moipatch serve`), enforces a fail-closed routed-patch guard (refuses forcing a routed/vetoed `.moipatch` into `always_on` without `--wsi-allow-routed-always-on`), snapshots and restores the prior active patch stack on exit (unless `--wsi-persist-patches`), and provides a conservative `wsi-hotswap-estimate` preflight fallback when `/apply-template` is absent on a verified WSI hot-swap server.
+- **Zero-GPU Streaming CDN (`--wsi-cdn-url`, `--wsi-cdn-mode api|static`, `--wsi-cdn-kind memory|patch|all`, `--wsi-model-sha`, `--wsi-cdn-auto-activate`):** resolves `.moimem`/`.moipatch` payloads over both `WeightCDNServer` (`/v1/resolve`, `/v1/blobs/...`) and static HTTP (`/moi_index.json`, `/blobs/...`), caches blobs on disk by `(id, sha256)`, rejects tampered blobs on SHA-256 mismatch, and optionally loads/activates matched `.moipatch` files on the hot-swap server.
+- **22-tool WSI MCP server (`--wsi-mcp`, `--wsi-cwd`, `--wsi-model-dir`, `--wsi-tool NAME[=JSON]`, `--wsi-audit-patches`):** spawns `python -m wsi mcp` via `goblin_gdk::mcp::McpClient` (supporting both MCP `2024-11-05` JSON-in-text and MCP `2025-06-18` `structuredContent`), audits patches (`fingerprint_ok` + `restore_exact_ok`), and injects bounded `<untrusted_weight_space_evidence>` blocks with SHA-256 digests into `ResearchContextOperation` and `--export-brief`.
+
+All WSI endpoints inherit PocketTl0n's local-first loopback privacy guard unless `--allow-remote-endpoint` is explicitly passed.
+
+```bash
+# Offline .moipatch / .moimem / moi_index.json inspection
+./target/release/pockettl0n-gdk --wsi-inspect patches/qwen35_4b_anti_sycophancy.moipatch
+
+# Combined PocketTl0n corpus + WSI hot-swap + WSI CDN + WSI MCP turn
+./target/release/pockettl0n-gdk --db corpus.db --cwd /path/to/HybridTRMLDT \
+    --task "Audit loop fix provenance and cite receipts" \
+    --base-url http://127.0.0.1:8000/v1/ --model auto \
+    --wsi-patch sfw=patches/abliterated_sfw.moipatch --wsi-mode auto \
+    --wsi-cdn-url http://127.0.0.1:8080 --wsi-cdn-mode api --wsi-cdn-auto-activate \
+    --wsi-mcp --wsi-cwd /path/to/weight-space-index --wsi-model-dir /path/to/model \
+    --wsi-tool wsi_overview={} --wsi-audit-patches --export-brief brief.md
+
+# End-to-end Rust binary WSI interop smoke test
+python apps/pocket-goblin/pockettl0n_wsi_smoke.py apps/pocket-goblin/target/debug/pockettl0n-gdk
+```
