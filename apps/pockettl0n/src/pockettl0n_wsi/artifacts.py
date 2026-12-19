@@ -47,6 +47,67 @@ def inspect_artifact(path: str | Path) -> dict[str, Any]:
         doc = json.loads(raw.decode("utf-8"))
         if not isinstance(doc, dict):
             raise ValueError(f"WSI JSON artifact {p} must be a JSON object")
+        if doc.get("format") == "theta-embedding-bridge/1":
+            metrics = dict(doc.get("metrics") or {})
+            return {
+                "kind": "theta_alignment_bridge",
+                "format": "theta-embedding-bridge/1",
+                "name": str(doc.get("bridge_id") or p.stem),
+                "bridge_id": str(doc.get("bridge_id") or p.stem),
+                "path": str(p),
+                "file_sha256": file_sha256,
+                "bridge_sha256": str(doc.get("bridge_sha256") or ""),
+                "size_bytes": size_bytes,
+                "source_embedder": str(doc.get("source_embedder") or ""),
+                "source_dim": int(doc.get("source_dim") or 0),
+                "target_space": str(doc.get("target_space") or ""),
+                "target_embedder": str(doc.get("target_embedder") or ""),
+                "target_dim": int(doc.get("target_dim") or 0),
+                "method": str(doc.get("method") or ""),
+                "alpha": float(doc.get("alpha") or 0.0),
+                "fit_rows": int(doc.get("fit_rows") or 0),
+                "eval_mode": str(doc.get("eval_mode") or ""),
+                "eval_rows": int(doc.get("eval_rows") or 0),
+                "anchor_manifest_sha256": str(doc.get("anchor_manifest_sha256") or ""),
+                "metrics": metrics,
+                "min_recommended_cosine": float(doc.get("min_recommended_cosine") or 0.5),
+                "base_sha256s": [],
+                "weights_committed_to_git": False,
+                "raw_tensors_embedded": False,
+            }
+        if doc.get("format") == "theta-latent-index/1":
+            entries = doc.get("entries") or []
+            base_shas: list[str] = []
+            patch_shas: list[str] = []
+            embedders_used: list[str] = []
+            for e in entries:
+                bs = str(e.get("base_model_sha256") or "")
+                if bs and bs not in base_shas:
+                    base_shas.append(bs)
+                ps = str(e.get("wsi_patch_sha256") or "")
+                if ps and ps not in patch_shas:
+                    patch_shas.append(ps)
+                for key in ("lape_embedder", "description_embedder"):
+                    emb = str(e.get(key) or "")
+                    if emb and emb not in embedders_used:
+                        embedders_used.append(emb)
+            return {
+                "kind": "theta_latent_index",
+                "format": "theta-latent-index/1",
+                "name": p.stem,
+                "path": str(p),
+                "file_sha256": file_sha256,
+                "size_bytes": size_bytes,
+                "theta_model_id": str(doc.get("theta_model_id") or ""),
+                "target_space": str(doc.get("target_space") or ""),
+                "latent_dim": int(doc.get("latent_dim") or 0),
+                "n_entries": len(entries),
+                "base_sha256s": base_shas,
+                "linked_patch_sha256s": patch_shas,
+                "embedders_used": embedders_used,
+                "weights_committed_to_git": False,
+                "raw_tensors_embedded": False,
+            }
         if doc.get("format") == "wsi-moi-index/1" or isinstance(doc.get("entries"), list):
             entries = doc.get("entries") or []
             kinds: dict[str, int] = {}
@@ -267,6 +328,19 @@ def build_handoff_external_registry_entry(
         entry["n_entries"] = int(manifest.get("n_entries") or 0)
         entry["total_blob_bytes"] = int(manifest.get("total_blob_bytes") or 0)
         entry["kinds"] = dict(manifest.get("kinds") or {})
+    elif kind == "theta_alignment_bridge":
+        entry["source_embedder"] = str(manifest.get("source_embedder") or "")
+        entry["target_space"] = str(manifest.get("target_space") or "")
+        entry["method"] = str(manifest.get("method") or "")
+        entry["fit_rows"] = int(manifest.get("fit_rows") or 0)
+        entry["eval_mean_cosine"] = (manifest.get("metrics") or {}).get("eval_mean_cosine")
+        entry["bridge_sha256"] = str(manifest.get("bridge_sha256") or "")
+    elif kind == "theta_latent_index":
+        entry["theta_model_id"] = str(manifest.get("theta_model_id") or "")
+        entry["target_space"] = str(manifest.get("target_space") or "")
+        entry["latent_dim"] = int(manifest.get("latent_dim") or 0)
+        entry["n_entries"] = int(manifest.get("n_entries") or 0)
+        entry["linked_patch_sha256s"] = list(manifest.get("linked_patch_sha256s") or [])
     return entry
 
 
@@ -349,6 +423,34 @@ def artifact_to_pockettl0n_evidence(
             "file_sha256": file_sha,
             "n_entries": str(manifest.get("n_entries", 0)),
             "total_blob_bytes": str(manifest.get("total_blob_bytes", 0)),
+        }
+    elif kind == "theta_alignment_bridge":
+        bm = dict(manifest.get("metrics") or {})
+        text = (
+            f"Theta Embedding Alignment Bridge `{name}` (source={manifest.get('source_embedder')}, "
+            f"target={manifest.get('target_space')}, method={manifest.get('method')}, "
+            f"fit_rows={manifest.get('fit_rows')}, eval_mean_cosine={bm.get('eval_mean_cosine')}, "
+            f"direct_mean_cosine={bm.get('direct_mean_cosine')}, bridge_sha256={manifest.get('bridge_sha256')}, "
+            f"file_sha256={file_sha})."
+        )
+        metrics = {
+            "file_sha256": file_sha,
+            "bridge_sha256": str(manifest.get("bridge_sha256") or ""),
+            "source_embedder": str(manifest.get("source_embedder") or ""),
+            "eval_mean_cosine": str(bm.get("eval_mean_cosine")),
+            "direct_mean_cosine": str(bm.get("direct_mean_cosine")),
+        }
+    elif kind == "theta_latent_index":
+        text = (
+            f"Theta Latent Index `{name}` (theta_model_id={manifest.get('theta_model_id')}, "
+            f"n_entries={manifest.get('n_entries')}, latent_dim={manifest.get('latent_dim')}, "
+            f"embedders={manifest.get('embedders_used')}, file_sha256={file_sha})."
+        )
+        metrics = {
+            "file_sha256": file_sha,
+            "theta_model_id": str(manifest.get("theta_model_id") or ""),
+            "n_entries": str(manifest.get("n_entries", 0)),
+            "latent_dim": str(manifest.get("latent_dim", 0)),
         }
     else:
         text = (

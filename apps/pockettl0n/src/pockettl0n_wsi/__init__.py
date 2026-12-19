@@ -1,6 +1,15 @@
-"""PocketTl0n <-> Weight-Space Index (`wsi`) interoperability package."""
+"""PocketTl0n <-> Weight-Space Index (`wsi`) <-> Theta + multi-embedding interoperability package."""
 from __future__ import annotations
 
+from .alignment import (
+    BRIDGE_FORMAT,
+    DEFAULT_MIN_DESCRIPTION_COSINE,
+    DEFAULT_MIN_LAPE_COSINE,
+    EmbeddingAlignmentBridge,
+    UnalignedEmbedderError,
+    cosine_similarity,
+    project_to_theta_space,
+)
 from .artifacts import (
     artifact_to_pockettl0n_evidence,
     build_handoff_external_registry_entry,
@@ -12,7 +21,7 @@ from .artifacts import (
     verify_artifact_approved,
     verify_artifact_model_shas,
 )
-from .bridge import BRIDGE_TOOLS, PocketTl0nWsiBridge
+from .bridge import BRIDGE_TOOLS, THETA_BRIDGE_TOOLS, WSI_BRIDGE_TOOLS, PocketTl0nWsiBridge
 from .clients import (
     WsiCdnClient,
     WsiHotswapClient,
@@ -20,30 +29,85 @@ from .clients import (
     ensure_allowed_endpoint,
     is_loopback_endpoint,
 )
+from .embedders import (
+    BUILTIN_EMBEDDER_SPECS,
+    THETA_LAYER_PROMPT,
+    THETA_SIGNAL_DIM,
+    THETA_TARGET_SPACE,
+    CallableEmbedder,
+    EmbedderBackend,
+    EmbedderRegistry,
+    EmbedderSpec,
+    HashEmbedder,
+    OpenAICompatibleEmbedder,
+    l2_normalize,
+    resolve_embedder_spec,
+    theta_layer_string,
+)
 from .live import (
     build_catalog_with_provenance,
     call_wsi_mcp_inprocess,
     stream_wsi_for_turn,
     wsi_available,
 )
+from .theta_ext import (
+    THETA_LATENT_INDEX_FORMAT,
+    THETA_WSI_AUDIT_FORMAT,
+    ThetaLatentIndex,
+    audit_theta_candidate_with_wsi,
+    build_lape_signals,
+    encode_state_dict_with_theta,
+    evaluate_patch_promotion_gate,
+    structural_sketch_latent,
+)
 
 __all__ = [
+    "BRIDGE_FORMAT",
     "BRIDGE_TOOLS",
+    "BUILTIN_EMBEDDER_SPECS",
+    "DEFAULT_MIN_DESCRIPTION_COSINE",
+    "DEFAULT_MIN_LAPE_COSINE",
+    "THETA_BRIDGE_TOOLS",
+    "THETA_LATENT_INDEX_FORMAT",
+    "THETA_LAYER_PROMPT",
+    "THETA_SIGNAL_DIM",
+    "THETA_TARGET_SPACE",
+    "THETA_WSI_AUDIT_FORMAT",
+    "WSI_BRIDGE_TOOLS",
+    "CallableEmbedder",
+    "EmbedderBackend",
+    "EmbedderRegistry",
+    "EmbedderSpec",
+    "EmbeddingAlignmentBridge",
+    "HashEmbedder",
+    "OpenAICompatibleEmbedder",
     "PocketTl0nWsiBridge",
+    "ThetaLatentIndex",
+    "UnalignedEmbedderError",
     "WsiCdnClient",
     "WsiHotswapClient",
     "WsiMcpClient",
     "artifact_to_pockettl0n_evidence",
+    "audit_theta_candidate_with_wsi",
     "build_catalog_with_provenance",
     "build_handoff_external_registry_entry",
+    "build_lape_signals",
     "build_untrusted_wsi_evidence_packet",
     "call_wsi_mcp_inprocess",
+    "cosine_similarity",
+    "encode_state_dict_with_theta",
     "ensure_allowed_endpoint",
+    "evaluate_patch_promotion_gate",
     "inspect_artifact",
     "is_loopback_endpoint",
+    "l2_normalize",
+    "project_to_theta_space",
+    "resolve_embedder_spec",
     "sha256_bytes",
     "sha256_file",
     "stream_wsi_for_turn",
+    "structural_sketch_latent",
+    "theta_layer_string",
     "validate_wsi_handoff_registry",
     "verify_artifact_approved",
     "verify_artifact_model_shas",

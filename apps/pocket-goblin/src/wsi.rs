@@ -329,6 +329,88 @@ pub fn inspect_artifact(path: &Path) -> Result<Value> {
     if ext == "json" {
         let doc: Value = serde_json::from_slice(&raw)
             .with_context(|| format!("parsing WSI JSON artifact {}", path.display()))?;
+        if doc.get("format").and_then(Value::as_str) == Some("theta-embedding-bridge/1") {
+            let fallback_name = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("theta_bridge");
+            let name = doc
+                .get("bridge_id")
+                .and_then(Value::as_str)
+                .unwrap_or(fallback_name);
+            return Ok(json!({
+                "kind": "theta_alignment_bridge",
+                "format": "theta-embedding-bridge/1",
+                "name": name,
+                "bridge_id": name,
+                "path": path.to_string_lossy(),
+                "file_sha256": file_sha256,
+                "bridge_sha256": doc.get("bridge_sha256").and_then(Value::as_str).unwrap_or(""),
+                "size_bytes": size_bytes,
+                "source_embedder": doc.get("source_embedder").and_then(Value::as_str).unwrap_or(""),
+                "source_dim": doc.get("source_dim").and_then(Value::as_u64).unwrap_or(0),
+                "target_space": doc.get("target_space").and_then(Value::as_str).unwrap_or(""),
+                "target_embedder": doc.get("target_embedder").and_then(Value::as_str).unwrap_or(""),
+                "target_dim": doc.get("target_dim").and_then(Value::as_u64).unwrap_or(0),
+                "method": doc.get("method").and_then(Value::as_str).unwrap_or(""),
+                "alpha": doc.get("alpha").and_then(Value::as_f64).unwrap_or(0.0),
+                "fit_rows": doc.get("fit_rows").and_then(Value::as_u64).unwrap_or(0),
+                "eval_mode": doc.get("eval_mode").and_then(Value::as_str).unwrap_or(""),
+                "eval_rows": doc.get("eval_rows").and_then(Value::as_u64).unwrap_or(0),
+                "anchor_manifest_sha256": doc.get("anchor_manifest_sha256").and_then(Value::as_str).unwrap_or(""),
+                "metrics": doc.get("metrics").cloned().unwrap_or_else(|| json!({})),
+                "min_recommended_cosine": doc.get("min_recommended_cosine").and_then(Value::as_f64).unwrap_or(0.5),
+                "base_sha256s": json!([]),
+                "weights_committed_to_git": false,
+                "raw_tensors_embedded": false,
+            }));
+        }
+        if doc.get("format").and_then(Value::as_str) == Some("theta-latent-index/1") {
+            let entries = doc.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+            let mut base_shas: Vec<String> = Vec::new();
+            let mut patch_shas: Vec<String> = Vec::new();
+            let mut embedders_used: Vec<String> = Vec::new();
+            for e in &entries {
+                if let Some(bs) = e.get("base_model_sha256").and_then(Value::as_str) {
+                    if !bs.is_empty() && !base_shas.contains(&bs.to_string()) {
+                        base_shas.push(bs.to_string());
+                    }
+                }
+                if let Some(ps) = e.get("wsi_patch_sha256").and_then(Value::as_str) {
+                    if !ps.is_empty() && !patch_shas.contains(&ps.to_string()) {
+                        patch_shas.push(ps.to_string());
+                    }
+                }
+                for key in ["lape_embedder", "description_embedder"] {
+                    if let Some(emb) = e.get(key).and_then(Value::as_str) {
+                        if !emb.is_empty() && !embedders_used.contains(&emb.to_string()) {
+                            embedders_used.push(emb.to_string());
+                        }
+                    }
+                }
+            }
+            let name = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("theta_latent_index");
+            return Ok(json!({
+                "kind": "theta_latent_index",
+                "format": "theta-latent-index/1",
+                "name": name,
+                "path": path.to_string_lossy(),
+                "file_sha256": file_sha256,
+                "size_bytes": size_bytes,
+                "theta_model_id": doc.get("theta_model_id").and_then(Value::as_str).unwrap_or(""),
+                "target_space": doc.get("target_space").and_then(Value::as_str).unwrap_or(""),
+                "latent_dim": doc.get("latent_dim").and_then(Value::as_u64).unwrap_or(0),
+                "n_entries": entries.len(),
+                "base_sha256s": base_shas,
+                "linked_patch_sha256s": patch_shas,
+                "embedders_used": embedders_used,
+                "weights_committed_to_git": false,
+                "raw_tensors_embedded": false,
+            }));
+        }
         if doc.get("format").and_then(Value::as_str) == Some("wsi-moi-index/1")
             || doc.get("entries").and_then(Value::as_array).is_some()
         {
@@ -1285,6 +1367,84 @@ mod tests {
         let phit = resolve_catalog_entries(&entries, "Apply surgical fix now", &[], Some("patch"), 4);
         assert_eq!(phit.len(), 1);
         assert_eq!(phit[0]["id"], json!("patch_0"));
+    }
+
+    #[test]
+    fn inspects_theta_alignment_bridge_and_latent_index_manifests() {
+        let dir = std::env::temp_dir().join(format!(
+            "pocket_goblin_theta_test_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let bridge_path = dir.join("nemotron_bridge.json");
+        fs::write(
+            &bridge_path,
+            serde_json::to_vec_pretty(&json!({
+                "format": "theta-embedding-bridge/1",
+                "bridge_id": "nemotron35-to-theta-512d",
+                "source_embedder": "nemotron-3.5-embed-1b",
+                "source_dim": 2048,
+                "target_space": "theta-lape-v1:qwen3-embed-8b[:512]",
+                "target_embedder": "qwen3-embed-8b",
+                "target_dim": 512,
+                "method": "centered_ridge",
+                "alpha": 0.1,
+                "fit_rows": 24,
+                "eval_mode": "heldout",
+                "eval_rows": 8,
+                "anchor_manifest_sha256": "a".repeat(64),
+                "metrics": {"direct_mean_cosine": 0.048, "eval_mean_cosine": 0.742},
+                "min_recommended_cosine": 0.5,
+                "bridge_sha256": "b".repeat(64),
+                "mu_x": [0.0],
+                "mu_y": [0.0],
+                "weights": [[0.1]],
+                "weights_committed_to_git": false
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let b_insp = inspect_artifact(&bridge_path).unwrap();
+        assert_eq!(b_insp["kind"], json!("theta_alignment_bridge"));
+        assert_eq!(b_insp["source_embedder"], json!("nemotron-3.5-embed-1b"));
+        assert_eq!(b_insp["bridge_sha256"], json!("b".repeat(64)));
+        assert_eq!(b_insp["weights_committed_to_git"], json!(false));
+        assert!(b_insp.get("weights").is_none());
+
+        let zoo_path = dir.join("theta_zoo.json");
+        fs::write(
+            &zoo_path,
+            serde_json::to_vec_pretty(&json!({
+                "format": "theta-latent-index/1",
+                "theta_model_id": "theta-200m-npu",
+                "target_space": "theta-lape-v1:qwen3-embed-8b[:512]",
+                "latent_dim": 128,
+                "entries": [
+                    {
+                        "entry_id": "cand-1",
+                        "base_model_sha256": "c".repeat(64),
+                        "wsi_patch_sha256": "d".repeat(64),
+                        "lape_embedder": "qwen3-embed-8b",
+                        "description_embedder": "nemotron-3.5-embed-1b",
+                        "pooled_latent": [1.0, 0.0]
+                    }
+                ],
+                "weights_committed_to_git": false
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let z_insp = inspect_artifact(&zoo_path).unwrap();
+        assert_eq!(z_insp["kind"], json!("theta_latent_index"));
+        assert_eq!(z_insp["theta_model_id"], json!("theta-200m-npu"));
+        assert_eq!(z_insp["n_entries"], json!(1));
+        assert_eq!(z_insp["base_sha256s"], json!(["c".repeat(64)]));
+        assert_eq!(z_insp["linked_patch_sha256s"], json!(["d".repeat(64)]));
+        assert_eq!(z_insp["embedders_used"], json!(["qwen3-embed-8b", "nemotron-3.5-embed-1b"]));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
