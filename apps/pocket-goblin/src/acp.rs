@@ -4,18 +4,24 @@
 //! spawns the command, speaks newline-delimited JSON-RPC 2.0 (ACP protocol version 1) on its stdio,
 //! and relays prompts and replies to Discord, Slack or LINE. `goblin-gdk --acp` is that command.
 //!
-//! - Requests served: `initialize`, `authenticate`, `session/new`, `session/prompt`, and
-//!   `session/close` (alias `session/end`). The `session/cancel` notification stops a running turn.
-//!   Any other request gets JSON-RPC error -32601.
+//! - Requests served: `initialize`, `authenticate`, `session/new`, `session/prompt`,
+//!   `session/compact`, and `session/close` (alias `session/end`). The `session/cancel` notification
+//!   stops a running turn. Any other request gets JSON-RPC error -32601.
 //! - Each `session/prompt` runs one GDK turn over the session's conversation: the Data Goblin
 //!   compact packet for the session repository (the `session/new` cwd unless `--repo` pins one),
-//!   reported as a `search` tool call, then inference, reported as one `agent_message_chunk`. The
-//!   result carries `stopReason`, provider `usage`, and the turn receipt under `_meta.pocketGoblin`.
-//! - Sessions keep their last `--history-turns` completed turns. A cancelled turn is dropped.
-//! - `--audit-log PATH` appends one JSON line per retrieval and inference (timestamp, agent,
-//!   session, op, path or model, status), the shape of a TitanAgent shared audit log.
-//! - Errors carry a stable `data.category`. Stdout carries protocol frames only; the goblin
-//!   server's stderr passes through to ours.
+//!   reported as a `search` tool call, optional compacted MCP memory recall when `--memory-store`
+//!   (or `--memory-mcp-cmd`) is configured, then inference, reported as one `agent_message_chunk`.
+//!   The result carries `stopReason`, provider `usage`, and the turn receipt under
+//!   `_meta.pocketGoblin`.
+//! - Sessions keep their last `--history-turns` completed turns. When `--memory-store` (or
+//!   `--memory-mcp-cmd`) is configured, turns aging out of `--history-turns` are compacted and
+//!   sorted into typed MCP memory buckets instead of being silently discarded. `session/compact`
+//!   triggers the same MCP compaction on demand. A cancelled turn is dropped.
+//! - `--audit-log PATH` appends one JSON line per retrieval, compaction, memory query, and
+//!   inference (timestamp, agent, session, op, path or model, status), the shape of a TitanAgent
+//!   shared audit log.
+//! - Errors carry a stable `data.category`. Stdout carries protocol frames only; child MCP servers'
+//!   stderr passes through to ours.
 
 use std::collections::HashMap;
 use std::io::Write as _;
@@ -23,6 +29,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use goblin_gdk::compaction::ContextTurn;
+use goblin_gdk::mcp::McpClient;
 use goose_provider_types::conversation::message::Message;
 use goose_provider_types::conversation::Conversation;
 use serde_json::{json, Value};
@@ -31,7 +39,10 @@ use tokio::sync::{mpsc, Mutex as AsyncMutex};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-use crate::{fetch_packet, infer, token_totals, Args, McpClient};
+use crate::{
+    compact_turns_via_mcp, fetch_packet, infer, messages_to_context_turn, query_memory_via_mcp, spawn_memory_mcp,
+    token_totals, Args,
+};
 
 const PROTOCOL_VERSION: u64 = 1;
 
@@ -59,9 +70,12 @@ impl RpcError {
 
 struct Session {
     repo: String,
-    /// Completed turns, oldest first: the user message and what the machine appended after it.
-    turns: Vec<Vec<Message>>,
+    /// Completed turns, oldest first: `(turn_index, messages)` where messages are the user message
+    /// and what the machine appended after it.
+    turns: Vec<(u64, Vec<Message>)>,
     prompts: u64,
+    completed_turns: u64,
+    compactions: u64,
 }
 
 /// A finished turn, committed and reported only if it was not cancelled.
@@ -78,6 +92,8 @@ struct Agent {
     out: mpsc::UnboundedSender<Value>,
     /// One Data Goblin server per agent process, shared by its sessions.
     goblin: AsyncMutex<Option<McpClient>>,
+    /// One MCP memory-compaction server per agent process, shared by its sessions when enabled.
+    memory: AsyncMutex<Option<McpClient>>,
     sessions: Mutex<HashMap<String, Arc<AsyncMutex<Session>>>>,
     cancels: Mutex<HashMap<String, CancellationToken>>,
 }
@@ -118,6 +134,13 @@ pub(crate) async fn serve(args: Args) -> anyhow::Result<()> {
                     agent.reply(id, result);
                 });
             }
+            (Some("session/compact"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.compact_session(&params).await;
+                    agent.reply(id, result);
+                });
+            }
             (Some(method), Some(id)) => agent.reply(id, agent.handle(method, &params)),
             (Some("session/cancel"), None) => agent.cancel(&params),
             // Other notifications, and responses: this agent sends no requests of its own.
@@ -140,6 +163,7 @@ impl Agent {
             args,
             out,
             goblin: AsyncMutex::new(None),
+            memory: AsyncMutex::new(None),
             sessions: Mutex::default(),
             cancels: Mutex::default(),
         }
@@ -171,6 +195,7 @@ impl Agent {
                 "authMethods": [],
                 "agentInfo": {"name": self.args.agent_name, "title": "Pocket Goblin",
                               "version": env!("CARGO_PKG_VERSION")},
+                "_meta": {"pocketGoblin": {"contextCompaction": self.args.memory_enabled()}},
             })),
             "authenticate" => Ok(json!({})),
             "session/new" => self.new_session(params),
@@ -200,7 +225,7 @@ impl Agent {
                       self.args.agent_name);
         }
         let id = format!("{}-{}", self.args.agent_name, uuid::Uuid::new_v4());
-        let session = Session { repo: repo.to_owned(), turns: Vec::new(), prompts: 0 };
+        let session = Session { repo: repo.to_owned(), turns: Vec::new(), prompts: 0, completed_turns: 0, compactions: 0 };
         self.sessions.lock().unwrap().insert(id.clone(), Arc::new(AsyncMutex::new(session)));
         Ok(json!({"sessionId": id}))
     }
@@ -227,10 +252,20 @@ impl Agent {
         if cancel.is_cancelled() {
             return Ok(json!({"stopReason": "cancelled"}));
         }
-        let turn = outcome?;
-        session.turns.push(turn.messages);
+        let mut turn = outcome?;
+        session.completed_turns += 1;
+        let turn_idx = session.completed_turns;
+        session.turns.push((turn_idx, turn.messages));
         let excess = session.turns.len().saturating_sub(self.args.history_turns);
-        session.turns.drain(..excess);
+        if excess > 0 {
+            let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..excess).collect();
+            if self.args.memory_enabled() {
+                let compaction = self
+                    .compact_turns(&id, &mut session, &evicted, self.args.compact_budget)
+                    .await?;
+                turn.receipt["compaction"] = compaction;
+            }
+        }
         if !turn.answer.is_empty() {
             self.update(&id, json!({"sessionUpdate": "agent_message_chunk",
                                     "content": {"type": "text", "text": turn.answer}}));
@@ -241,6 +276,105 @@ impl Agent {
                       "totalTokens": turn.input_tokens + turn.output_tokens},
             "_meta": {"pocketGoblin": turn.receipt},
         }))
+    }
+
+    /// Explicit `session/compact` RPC: compact & sort recent session turns into the MCP memory store.
+    async fn compact_session(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?.to_owned();
+        if !self.args.memory_enabled() {
+            return Err(RpcError::invalid(
+                "session/compact requires --memory-store or --memory-mcp-cmd",
+            ));
+        }
+        let session = self.sessions.lock().unwrap().get(&id).cloned().ok_or_else(|| unknown_session(&id))?;
+        let mut session = session.lock().await;
+        let keep_recent = match params.get("keepRecent") {
+            Some(v) => v
+                .as_u64()
+                .ok_or_else(|| RpcError::invalid("keepRecent must be a non-negative integer"))? as usize,
+            None => {
+                if session.turns.len() > 2 {
+                    2
+                } else {
+                    0
+                }
+            }
+        };
+        let budget = match params.get("budgetTokens") {
+            Some(v) => Some(
+                v.as_u64()
+                    .ok_or_else(|| RpcError::invalid("budgetTokens must be a positive integer"))?,
+            ),
+            None => self.args.compact_budget,
+        };
+        let to_evict = session.turns.len().saturating_sub(keep_recent);
+        if to_evict == 0 {
+            return Ok(json!({
+                "compacted": false,
+                "compactedTurns": 0,
+                "keptTurns": session.turns.len(),
+                "compaction": Value::Null,
+            }));
+        }
+        let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..to_evict).collect();
+        let receipt = self.compact_turns(&id, &mut session, &evicted, budget).await?;
+        Ok(json!({
+            "compacted": true,
+            "compactedTurns": evicted.len(),
+            "keptTurns": session.turns.len(),
+            "compaction": receipt,
+        }))
+    }
+
+    async fn compact_turns(
+        &self,
+        id: &str,
+        session: &mut Session,
+        evicted: &[(u64, Vec<Message>)],
+        budget_tokens: Option<u64>,
+    ) -> Result<Value, RpcError> {
+        session.compactions += 1;
+        let call = format!("{id}-compact-{}", session.compactions);
+        let turns: Vec<ContextTurn> = evicted
+            .iter()
+            .map(|(turn_index, msgs)| messages_to_context_turn(*turn_index, msgs))
+            .collect();
+        self.update(id, json!({
+            "sessionUpdate": "tool_call", "toolCallId": call, "kind": "other", "status": "in_progress",
+            "title": format!("Compact & sort {} recent turn(s) into MCP", turns.len()),
+            "rawInput": {"session_id": id, "source_turns": turns.len(), "budget_tokens": budget_tokens},
+        }));
+        match self.compact_via_mcp(id, &session.repo, &turns, budget_tokens).await {
+            Ok(summary) => {
+                self.update(id, json!({
+                    "sessionUpdate": "tool_call_update", "toolCallId": call, "status": "completed",
+                    "content": [{"type": "content", "content": {"type": "text", "text": compaction_summary(&summary)}}],
+                    "rawOutput": summary,
+                }));
+                self.audit(id, json!({
+                    "op": "compact",
+                    "status": "ok",
+                    "source_turns": summary["source_turns"],
+                    "source_tokens": summary["source_tokens"],
+                    "compacted_tokens": summary["compacted_tokens"],
+                    "stored_items": summary["stored_items"],
+                    "deduplicated_items": summary["deduplicated_items"],
+                    "counts_by_bucket": summary["counts_by_bucket"],
+                    "revision": summary["revision"],
+                }))?;
+                Ok(summary)
+            }
+            Err(error) => {
+                *self.memory.lock().await = None;
+                let message = format!("{error:#}");
+                self.update(id, json!({
+                    "sessionUpdate": "tool_call_update", "toolCallId": call, "status": "failed",
+                    "content": [{"type": "content", "content": {"type": "text", "text": message}}],
+                }));
+                self.audit(id, json!({"op": "compact", "status": "failed", "error": message}))?;
+                Err(RpcError::internal(format!("MCP context compaction failed: {message}"), "compaction_error"))
+            }
+        }
     }
 
     async fn turn(&self, id: &str, session: &mut Session, task: String, cancel: &CancellationToken)
@@ -288,15 +422,46 @@ impl Agent {
                 }
             }
         };
+
+        let (compacted_memory, memory_stats) = if args.memory_enabled() {
+            let fetched = tokio::select! {
+                fetched = self.query_memory(&task, Some(id)) => fetched,
+                _ = cancel.cancelled() => Err(anyhow::anyhow!("cancelled by the client")),
+            };
+            match fetched {
+                Ok((mem_packet, stats)) => {
+                    if stats["items_returned"].as_u64().unwrap_or(0) > 0 {
+                        self.audit(id, json!({
+                            "op": "memory_query",
+                            "status": "ok",
+                            "items_returned": stats["items_returned"],
+                            "packet_tokens": stats["packet_tokens"],
+                            "revision": stats["revision"],
+                        }))?;
+                    }
+                    (mem_packet, stats)
+                }
+                Err(error) => {
+                    *self.memory.lock().await = None;
+                    let message = format!("{error:#}");
+                    let status = if cancel.is_cancelled() { "cancelled" } else { "failed" };
+                    self.audit(id, json!({"op": "memory_query", "status": status, "error": message}))?;
+                    return Err(RpcError::internal(format!("MCP memory query failed: {message}"), "compaction_error"));
+                }
+            }
+        } else {
+            (String::new(), Value::Null)
+        };
         let retrieval_seconds = started.elapsed().as_secs_f64();
 
-        let mut messages: Vec<Message> = session.turns.iter().flatten().cloned().collect();
+        let mut messages: Vec<Message> = session.turns.iter().flat_map(|(_, msgs)| msgs.iter().cloned()).collect();
         let prior = messages.len();
         messages.push(Message::user().with_text(task));
         let packet_chars = packet.len();
+        let memory_chars = compacted_memory.len();
         let inference_started = Instant::now();
         let (conversation, usage) =
-            match infer(args, Conversation::new_unvalidated(messages), packet, cancel.clone()).await {
+            match infer(args, Conversation::new_unvalidated(messages), packet, compacted_memory, cancel.clone()).await {
                 Ok(done) => done,
                 Err(error) => {
                     let message = format!("{error:#}");
@@ -316,7 +481,7 @@ impl Agent {
             .filter(|text| !text.is_empty())
             .collect::<Vec<_>>()
             .join("\n\n");
-        let receipt = json!({
+        let mut receipt = json!({
             "app": "goblin-gdk", "gdk": "goose-agent 0.1.0-alpha.14", "model": args.model,
             "used_packet": !args.no_packet, "packet_stats": packet_stats, "packet_chars": packet_chars,
             "history_messages": prior, "provider_input_tokens": input_tokens,
@@ -324,16 +489,47 @@ impl Agent {
             "retrieval_seconds": retrieval_seconds,
             "inference_seconds": inference_started.elapsed().as_secs_f64(),
         });
+        if args.memory_enabled() {
+            receipt["memory_stats"] = memory_stats;
+            receipt["memory_chars"] = json!(memory_chars);
+        }
         Ok(Turn { messages, answer, input_tokens, output_tokens, receipt })
     }
 
     async fn retrieve(&self, task: &str, repo: &str) -> anyhow::Result<(String, Value)> {
         let mut goblin = self.goblin.lock().await;
         if goblin.is_none() {
-            let server = McpClient::spawn(&self.args.python, &["-m", "MCP.mcp03.goblin_server"], &self.args.goblin_cwd);
+            let server = McpClient::spawn(
+                &self.args.python,
+                &["-m", "MCP.mcp03.goblin_server"],
+                &self.args.goblin_cwd,
+                "goblin-gdk",
+            );
             *goblin = Some(server.await?);
         }
         fetch_packet(goblin.as_mut().unwrap(), &self.args, task, repo).await
+    }
+
+    async fn compact_via_mcp(
+        &self,
+        session_id: &str,
+        repo: &str,
+        turns: &[ContextTurn],
+        budget_tokens: Option<u64>,
+    ) -> anyhow::Result<Value> {
+        let mut memory = self.memory.lock().await;
+        if memory.is_none() {
+            *memory = Some(spawn_memory_mcp(&self.args).await?);
+        }
+        compact_turns_via_mcp(memory.as_mut().unwrap(), session_id, repo, turns, budget_tokens).await
+    }
+
+    async fn query_memory(&self, query: &str, session_id: Option<&str>) -> anyhow::Result<(String, Value)> {
+        let mut memory = self.memory.lock().await;
+        if memory.is_none() {
+            *memory = Some(spawn_memory_mcp(&self.args).await?);
+        }
+        query_memory_via_mcp(memory.as_mut().unwrap(), query, session_id, self.args.memory_budget).await
     }
 
     fn audit(&self, session: &str, entry: Value) -> Result<(), RpcError> {
@@ -396,6 +592,18 @@ fn packet_summary(stats: &Value) -> String {
         stats["tool_calls"],
         stats["router"].as_str().unwrap_or("goblin"),
         stats["local_result_tokens"],
+    )
+}
+
+fn compaction_summary(stats: &Value) -> String {
+    format!(
+        "compacted {} turn(s) ({} -> {} tokens): stored {} new, {} deduplicated (rev {})",
+        stats["source_turns"],
+        stats["source_tokens"],
+        stats["compacted_tokens"],
+        stats["stored_items"],
+        stats["deduplicated_items"],
+        stats["revision"],
     )
 }
 
@@ -487,6 +695,13 @@ mod tests {
         let blank = agent.prompt(&json!({"sessionId": "nope", "prompt": []})).await;
         assert_eq!(blank.unwrap_err().category, "invalid_params");
         assert!(frames.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn compact_session_requires_memory_store_when_unconfigured() {
+        let (agent, _frames) = agent(Args::default());
+        let res = agent.compact_session(&json!({"sessionId": "s1"})).await;
+        assert_eq!(res.unwrap_err().category, "invalid_params");
     }
 
     #[test]

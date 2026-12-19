@@ -15,16 +15,17 @@ pub struct McpClient {
 impl McpClient {
     /// Start `program args` in `cwd` (also its PYTHONPATH) and complete the initialize handshake.
     pub async fn spawn(program: &str, args: &[&str], cwd: &str, client_name: &str) -> Result<Self> {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(args)
-            .current_dir(cwd)
-            .env("PYTHONPATH", cwd)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::inherit())
-            .kill_on_drop(true)
-            .spawn()
-            .with_context(|| format!("spawning {program}"))?;
+            .kill_on_drop(true);
+        if !cwd.is_empty() {
+            command.current_dir(cwd).env("PYTHONPATH", cwd);
+        }
+        let mut child = command.spawn().with_context(|| format!("spawning {program}"))?;
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("MCP server has no stdin"))?;
         let stdout = BufReader::new(child.stdout.take().ok_or_else(|| anyhow!("MCP server has no stdout"))?).lines();
         let mut client = Self { _child: child, stdin, stdout, next_id: 0 };
@@ -37,6 +38,20 @@ impl McpClient {
             .await?;
         client.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await?;
         Ok(client)
+    }
+
+    /// List advertised tool names from the MCP server.
+    pub async fn list_tools(&mut self) -> Result<Vec<String>> {
+        let result = self.request("tools/list", json!({})).await?;
+        Ok(result["tools"]
+            .as_array()
+            .map(|tools| {
+                tools
+                    .iter()
+                    .filter_map(|t| t.get("name").and_then(Value::as_str).map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default())
     }
 
     async fn send(&mut self, message: Value) -> Result<()> {
