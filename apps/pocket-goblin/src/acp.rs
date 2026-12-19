@@ -29,7 +29,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use goblin_gdk::compaction::ContextTurn;
+use goblin_gdk::compaction::{
+    build_recovery_reprompt_text, detect_block_stall, estimate_tokens, is_context_buffer_error, ContextTurn,
+};
 use goblin_gdk::mcp::McpClient;
 use goose_provider_types::conversation::message::Message;
 use goose_provider_types::conversation::Conversation;
@@ -40,8 +42,8 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    compact_turns_via_mcp, fetch_packet, infer, messages_to_context_turn, query_memory_via_mcp, spawn_memory_mcp,
-    token_totals, Args,
+    compact_turns_via_mcp, fetch_packet, fork_derivative_via_mcp, infer, messages_to_context_turn,
+    query_memory_via_mcp, spawn_memory_mcp, token_totals, Args,
 };
 
 const PROTOCOL_VERSION: u64 = 1;
@@ -141,6 +143,13 @@ pub(crate) async fn serve(args: Args) -> anyhow::Result<()> {
                     agent.reply(id, result);
                 });
             }
+            (Some("session/fork_derivative"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.fork_derivative(&params).await;
+                    agent.reply(id, result);
+                });
+            }
             (Some(method), Some(id)) => agent.reply(id, agent.handle(method, &params)),
             (Some("session/cancel"), None) => agent.cancel(&params),
             // Other notifications, and responses: this agent sends no requests of its own.
@@ -195,7 +204,12 @@ impl Agent {
                 "authMethods": [],
                 "agentInfo": {"name": self.args.agent_name, "title": "Pocket Goblin",
                               "version": env!("CARGO_PKG_VERSION")},
-                "_meta": {"pocketGoblin": {"contextCompaction": self.args.memory_enabled()}},
+                "_meta": {"pocketGoblin": {
+                    "contextCompaction": self.args.memory_enabled(),
+                    "bufferRecovery": self.args.memory_enabled() && self.args.max_context_tokens.is_some(),
+                    "autoRepromptMax": self.args.auto_reprompt_max,
+                    "derivativeFork": self.args.memory_enabled(),
+                }},
             })),
             "authenticate" => Ok(json!({})),
             "session/new" => self.new_session(params),
@@ -324,6 +338,70 @@ impl Agent {
             "keptTurns": session.turns.len(),
             "compaction": receipt,
         }))
+    }
+
+    /// Explicit `session/fork_derivative` RPC: branch an isolated derivative compaction checkpoint
+    /// off a specific turn index of the live session under a named scenario.
+    async fn fork_derivative(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?.to_owned();
+        if !self.args.memory_enabled() {
+            return Err(RpcError::invalid(
+                "session/fork_derivative requires --memory-store or --memory-mcp-cmd",
+            ));
+        }
+        let session = self.sessions.lock().unwrap().get(&id).cloned().ok_or_else(|| unknown_session(&id))?;
+        let session = session.lock().await;
+        let checkpoint_turn = params
+            .get("checkpointTurn")
+            .and_then(Value::as_u64)
+            .unwrap_or(session.completed_turns.max(1));
+        let scenario = params
+            .get("scenario")
+            .and_then(Value::as_str)
+            .unwrap_or("buffer_overflow_recovery");
+        let query = params.get("query").and_then(Value::as_str).unwrap_or("");
+        let budget = params
+            .get("budgetTokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(self.args.memory_budget);
+        let turns: Vec<ContextTurn> = session
+            .turns
+            .iter()
+            .map(|(turn_index, msgs)| messages_to_context_turn(*turn_index, msgs))
+            .collect();
+        let mut memory = self.memory.lock().await;
+        if memory.is_none() {
+            *memory = Some(
+                spawn_memory_mcp(&self.args)
+                    .await
+                    .map_err(|e| RpcError::internal(format!("{e:#}"), "compaction_error"))?,
+            );
+        }
+        let res = fork_derivative_via_mcp(
+            memory.as_mut().unwrap(),
+            &id,
+            &session.repo,
+            &turns,
+            checkpoint_turn,
+            scenario,
+            query,
+            budget,
+        )
+        .await
+        .map_err(|e| RpcError::internal(format!("derivative fork failed: {e:#}"), "compaction_error"))?;
+        self.audit(
+            &id,
+            json!({
+                "op": "fork_derivative",
+                "status": "ok",
+                "derivative_session_id": res["derivative_session_id"],
+                "checkpoint_turn": checkpoint_turn,
+                "scenario": scenario,
+                "raw_source_tokens": res["raw_source_tokens"],
+                "recall_packet_tokens": res["recall_packet_tokens"],
+            }),
+        )?;
+        Ok(res)
     }
 
     async fn compact_turns(
@@ -459,33 +537,208 @@ impl Agent {
         };
         let retrieval_seconds = started.elapsed().as_secs_f64();
 
+        // Proactive context-buffer guard: if opt-in --max-context-tokens is exceeded by accumulated
+        // live turns, compact oldest turns into MCP BEFORE calling inference to avoid buffer overflow.
+        let mut buffer_recovered = false;
+        let mut proactive_compacted_turns = 0usize;
+        if let Some(max_ctx) = args.max_context_tokens {
+            if args.memory_enabled() && !session.turns.is_empty() {
+                let est_live: u64 = session
+                    .turns
+                    .iter()
+                    .flat_map(|(_, msgs)| msgs.iter())
+                    .map(|m| estimate_tokens(&m.as_concat_text()))
+                    .sum::<u64>()
+                    + estimate_tokens(&task)
+                    + estimate_tokens(&packet)
+                    + estimate_tokens(&compacted_memory);
+                if est_live > max_ctx {
+                    let evict_n = session.turns.len().saturating_sub(1).max(1);
+                    let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..evict_n).collect();
+                    proactive_compacted_turns = evicted.len();
+                    let _ = self.compact_turns(id, session, &evicted, self.args.compact_budget).await?;
+                    buffer_recovered = true;
+                }
+            }
+        }
+
+        let mut active_memory = compacted_memory;
+        let mut active_memory_stats = memory_stats;
+        if buffer_recovered && args.memory_enabled() {
+            if let Ok((refreshed_pkt, refreshed_stats)) = self.query_memory(&task, Some(id)).await {
+                active_memory = refreshed_pkt;
+                active_memory_stats = refreshed_stats;
+            }
+        }
+
         let mut messages: Vec<Message> = session.turns.iter().flat_map(|(_, msgs)| msgs.iter().cloned()).collect();
-        let prior = messages.len();
-        messages.push(Message::user().with_text(task));
+        let mut prior = messages.len();
+        messages.push(Message::user().with_text(task.clone()));
         let packet_chars = packet.len();
-        let memory_chars = compacted_memory.len();
+        let mut memory_chars = active_memory.len();
         let inference_started = Instant::now();
-        let (conversation, usage) =
-            match infer(args, Conversation::new_unvalidated(messages), packet, compacted_memory, cancel.clone()).await {
-                Ok(done) => done,
-                Err(error) => {
-                    let message = format!("{error:#}");
+        let (mut conversation, mut usage) = match infer(
+            args,
+            Conversation::new_unvalidated(messages),
+            packet.clone(),
+            active_memory.clone(),
+            cancel.clone(),
+        )
+        .await
+        {
+            Ok(done) => done,
+            Err(error) => {
+                let message = format!("{error:#}");
+                // Reactive context-buffer overflow recovery: if the provider rejected the prompt for
+                // context length/buffer overflow and MCP memory is enabled, emergency-compact all live
+                // turns, re-query active non-stale memory, and retry inference ONCE cleanly!
+                if args.memory_enabled() && is_context_buffer_error(&message) {
+                    let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..).collect();
+                    if !evicted.is_empty() {
+                        let _ = self.compact_turns(id, session, &evicted, Some(args.memory_budget)).await?;
+                    }
+                    let (rec_pkt, rec_stats) = self
+                        .query_memory(&task, Some(id))
+                        .await
+                        .unwrap_or_else(|_| (String::new(), Value::Null));
+                    active_memory = rec_pkt;
+                    active_memory_stats = rec_stats;
+                    memory_chars = active_memory.len();
+                    buffer_recovered = true;
+                    prior = 0;
+                    let retry_conv = Conversation::new_unvalidated(vec![Message::user().with_text(task.clone())]);
+                    self.audit(
+                        id,
+                        json!({"op": "buffer_recovery", "status": "retrying", "trigger_error": message}),
+                    )?;
+                    match infer(args, retry_conv, packet.clone(), active_memory.clone(), cancel.clone()).await {
+                        Ok(done) => done,
+                        Err(retry_err) => {
+                            let rmsg = format!("{retry_err:#}");
+                            self.audit(id, json!({"op": "infer", "model": args.model, "status": "failed", "error": rmsg}))?;
+                            return Err(RpcError::internal(format!("inference failed after buffer recovery: {rmsg}"), "provider_error"));
+                        }
+                    }
+                } else {
                     self.audit(id, json!({"op": "infer", "model": args.model, "status": "failed", "error": message}))?;
                     return Err(RpcError::internal(format!("inference failed: {message}"), "provider_error"));
                 }
-            };
-        let (input_tokens, output_tokens) = token_totals(&usage);
-        let status = if cancel.is_cancelled() { "cancelled" } else { "ok" };
-        self.audit(id, json!({"op": "infer", "model": args.model, "status": status,
-                              "input_tokens": input_tokens, "output_tokens": output_tokens}))?;
-        let messages: Vec<Message> = conversation.iter().skip(prior).cloned().collect();
-        let answer = messages
+            }
+        };
+
+        let mut messages: Vec<Message> = conversation.iter().skip(prior).cloned().collect();
+        let mut answer = messages
             .iter()
             .skip(1)
             .map(Message::as_concat_text)
             .filter(|text| !text.is_empty())
             .collect::<Vec<_>>()
             .join("\n\n");
+
+        // Silent-overflow recovery: goose-agent can swallow a 400 context_length_exceeded into an
+        // Ok() turn with `usage.is_empty()` and empty `answer`. Detect that and emergency-compact + retry ONCE!
+        if args.memory_enabled()
+            && !buffer_recovered
+            && !cancel.is_cancelled()
+            && (usage.is_empty() || answer.trim().is_empty())
+        {
+            let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..).collect();
+            if !evicted.is_empty() {
+                let _ = self.compact_turns(id, session, &evicted, Some(args.memory_budget)).await?;
+            }
+            let (rec_pkt, rec_stats) = self
+                .query_memory(&task, Some(id))
+                .await
+                .unwrap_or_else(|_| (String::new(), Value::Null));
+            active_memory = rec_pkt;
+            active_memory_stats = rec_stats;
+            memory_chars = active_memory.len();
+            buffer_recovered = true;
+            prior = 0;
+            self.audit(
+                id,
+                json!({"op": "buffer_recovery", "status": "retrying", "trigger_error": "zero_usage_or_empty_turn"}),
+            )?;
+            let retry_conv = Conversation::new_unvalidated(vec![Message::user().with_text(task.clone())]);
+            if let Ok((new_conv, extra_usage)) =
+                infer(args, retry_conv, packet.clone(), active_memory.clone(), cancel.clone()).await
+            {
+                usage.extend(extra_usage);
+                conversation = new_conv;
+                messages = conversation.iter().cloned().collect();
+                answer = messages
+                    .iter()
+                    .skip(1)
+                    .map(Message::as_concat_text)
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+            }
+        }
+
+        // Opt-in block-stall detection & context-managed recovery reprompting (--auto-reprompt-max > 0)
+        let mut reprompt_attempts = 0usize;
+        let mut last_stall_diagnosis = Value::Null;
+        if args.auto_reprompt_max > 0 && !cancel.is_cancelled() {
+            let has_open_tasks = active_memory_stats
+                .get("counts_by_bucket")
+                .and_then(|b| b.get("tasks"))
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                > 0
+                || task.to_ascii_lowercase().contains("todo")
+                || task.to_ascii_lowercase().contains("goal");
+            while reprompt_attempts < args.auto_reprompt_max {
+                let recent_ctx: Vec<ContextTurn> = session
+                    .turns
+                    .iter()
+                    .map(|(tidx, m)| messages_to_context_turn(*tidx, m))
+                    .collect();
+                let diag = detect_block_stall(&answer, &recent_ctx, has_open_tasks);
+                last_stall_diagnosis = diag.to_json();
+                if !diag.stalled {
+                    break;
+                }
+                reprompt_attempts += 1;
+                let reprompt_text = build_recovery_reprompt_text(
+                    &task,
+                    &active_memory,
+                    &diag,
+                    args.memory_budget.max(256),
+                );
+                self.audit(
+                    id,
+                    json!({
+                        "op": "recovery_reprompt",
+                        "attempt": reprompt_attempts,
+                        "stall_kind": diag.kind.as_str(),
+                        "status": "dispatched",
+                    }),
+                )?;
+                let reprompt_conv = Conversation::new_unvalidated(vec![Message::user().with_text(reprompt_text)]);
+                match infer(args, reprompt_conv, packet.clone(), active_memory.clone(), cancel.clone()).await {
+                    Ok((new_conv, extra_usage)) => {
+                        usage.extend(extra_usage);
+                        conversation = new_conv;
+                        messages = conversation.iter().cloned().collect();
+                        answer = messages
+                            .iter()
+                            .skip(1)
+                            .map(Message::as_concat_text)
+                            .filter(|text| !text.is_empty())
+                            .collect::<Vec<_>>()
+                            .join("\n\n");
+                    }
+                    Err(_) => break,
+                }
+            }
+        }
+
+        let (input_tokens, output_tokens) = token_totals(&usage);
+        let status = if cancel.is_cancelled() { "cancelled" } else { "ok" };
+        self.audit(id, json!({"op": "infer", "model": args.model, "status": status,
+                              "input_tokens": input_tokens, "output_tokens": output_tokens,
+                              "buffer_recovered": buffer_recovered, "reprompt_attempts": reprompt_attempts}))?;
         let mut receipt = json!({
             "app": "goblin-gdk", "gdk": "goose-agent 0.1.0-alpha.14", "model": args.model,
             "used_packet": !args.no_packet, "packet_stats": packet_stats, "packet_chars": packet_chars,
@@ -493,9 +746,13 @@ impl Agent {
             "provider_output_tokens": output_tokens, "inference_calls": usage.len(),
             "retrieval_seconds": retrieval_seconds,
             "inference_seconds": inference_started.elapsed().as_secs_f64(),
+            "buffer_recovered": buffer_recovered,
+            "proactive_compacted_turns": proactive_compacted_turns,
+            "reprompt_attempts": reprompt_attempts,
+            "stall_diagnosis": last_stall_diagnosis,
         });
         if args.memory_enabled() {
-            receipt["memory_stats"] = memory_stats;
+            receipt["memory_stats"] = active_memory_stats;
             receipt["memory_chars"] = json!(memory_chars);
         }
         Ok(Turn { messages, answer, input_tokens, output_tokens, receipt })
@@ -541,6 +798,7 @@ impl Agent {
             self.args.memory_budget,
             &self.args.memory_selector,
             self.args.selector_loops,
+            self.args.exclude_stale_status,
         )
         .await
     }

@@ -199,12 +199,14 @@ async fn query_memory_via_mcp(
     budget_tokens: u64,
     selector: &str,
     selector_loops: usize,
+    exclude_stale_status: bool,
 ) -> Result<(String, Value)> {
     let mut arguments = json!({
         "query": query,
         "budget_tokens": budget_tokens,
         "selector": selector,
         "loops": selector_loops,
+        "exclude_stale_status": exclude_stale_status,
     });
     if let Some(sid) = session_id {
         if !sid.is_empty() {
@@ -218,6 +220,33 @@ async fn query_memory_via_mcp(
         object.remove("items");
     }
     Ok((packet, result))
+}
+
+/// Fork an isolated derivative compaction branch via the MCP memory server.
+async fn fork_derivative_via_mcp(
+    memory: &mut McpClient,
+    base_session_id: &str,
+    repo: &str,
+    turns: &[ContextTurn],
+    checkpoint_turn: u64,
+    scenario: &str,
+    query: &str,
+    budget_tokens: u64,
+) -> Result<Value> {
+    memory
+        .call_tool(
+            "fork_compaction_derivative",
+            json!({
+                "base_session_id": base_session_id,
+                "repo_path": repo,
+                "turns": turns.iter().map(ContextTurn::to_json).collect::<Vec<_>>(),
+                "checkpoint_turn": checkpoint_turn,
+                "scenario": scenario,
+                "query": query,
+                "budget_tokens": budget_tokens,
+            }),
+        )
+        .await
 }
 
 /// Convert one GDK conversation turn (`Vec<Message>`) into a serializable `ContextTurn`.
@@ -320,6 +349,9 @@ struct Args {
     compact_context: Option<PathBuf>,
     keep_recent: usize,
     session_id: String,
+    exclude_stale_status: bool,
+    max_context_tokens: Option<u64>,
+    auto_reprompt_max: usize,
 }
 
 impl Args {
@@ -358,6 +390,9 @@ impl Default for Args {
             compact_context: None,
             keep_recent: 0,
             session_id: "cli".into(),
+            exclude_stale_status: false,
+            max_context_tokens: None,
+            auto_reprompt_max: 0,
         }
     }
 }
@@ -403,6 +438,9 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--compact-context" => args.compact_context = Some(value()?.into()),
             "--keep-recent" => args.keep_recent = value()?.parse()?,
             "--session-id" => args.session_id = value()?,
+            "--exclude-stale-status" => args.exclude_stale_status = true,
+            "--max-context-tokens" => (args.max_context_tokens, acp_only) = (Some(value()?.parse()?), true),
+            "--auto-reprompt-max" => (args.auto_reprompt_max, acp_only) = (value()?.parse()?, true),
             other => bail!("unknown flag {other}\n{USAGE}"),
         }
     }
@@ -472,6 +510,7 @@ async fn run_compact_context_cli(args: &Args) -> Result<()> {
             args.memory_budget,
             &args.memory_selector,
             args.selector_loops,
+            args.exclude_stale_status,
         )
         .await?;
         if let Some(obj) = stats.as_object_mut() {
@@ -528,6 +567,7 @@ async fn main() -> Result<()> {
             args.memory_budget,
             &args.memory_selector,
             args.selector_loops,
+            args.exclude_stale_status,
         )
         .await?
     } else {

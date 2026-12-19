@@ -1288,6 +1288,605 @@ fn has_explicit_stale_status(text: &str) -> bool {
     MARKERS.iter().any(|m| lower.contains(m))
 }
 
+// ---- Context-buffer overflow recovery, block-stall reprompting & multi-point derivative compaction ----
+
+/// Scenario policy controlling how Pocket Goblin compacts a transcript slice or recovers from a stall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompactionScenario {
+    Standard,
+    /// Aggressive oversized tool-payload digestion + stale suppression for context-buffer overflow recovery.
+    BufferOverflowRecovery,
+    /// Focuses packet on active open tasks, hard constraints, code refs, and stall remediation for reprompting.
+    BlockGiveupResume,
+    /// Prioritizes recent superseding constraints/decisions and filters older conflicting instructions.
+    ConstraintPivot,
+    /// Collapses repetitive tool-error streaks (e.g. cmd.exe newline truncation, -32602 JSON parse errors).
+    ToolLoopEscape,
+}
+
+impl CompactionScenario {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::BufferOverflowRecovery => "buffer_overflow_recovery",
+            Self::BlockGiveupResume => "block_giveup_resume",
+            Self::ConstraintPivot => "constraint_pivot",
+            Self::ToolLoopEscape => "tool_loop_escape",
+        }
+    }
+
+    pub fn from_str(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "standard" | "default" => Some(Self::Standard),
+            "buffer_overflow_recovery" | "buffer_recovery" | "overflow" => Some(Self::BufferOverflowRecovery),
+            "block_giveup_resume" | "giveup_resume" | "reprompt" => Some(Self::BlockGiveupResume),
+            "constraint_pivot" | "pivot" => Some(Self::ConstraintPivot),
+            "tool_loop_escape" | "loop_escape" | "error_loop" => Some(Self::ToolLoopEscape),
+            _ => None,
+        }
+    }
+
+    pub fn max_message_tokens(self) -> u64 {
+        match self {
+            Self::Standard => 1024,
+            Self::BufferOverflowRecovery => 256,
+            Self::BlockGiveupResume => 512,
+            Self::ConstraintPivot => 512,
+            Self::ToolLoopEscape => 384,
+        }
+    }
+
+    pub fn exclude_stale_status(self) -> bool {
+        !matches!(self, Self::Standard)
+    }
+
+    pub fn collapse_error_loops(self) -> bool {
+        matches!(
+            self,
+            Self::BufferOverflowRecovery | Self::BlockGiveupResume | Self::ToolLoopEscape
+        )
+    }
+}
+
+/// Returns true when a provider/runtime error message indicates a context-buffer or token-limit overflow.
+pub fn is_context_buffer_error(error_text: &str) -> bool {
+    let lower = error_text.to_ascii_lowercase();
+    const PATTERNS: [&str; 12] = [
+        "context_length_exceeded",
+        "context length",
+        "maximum context",
+        "context window",
+        "context limit",
+        "context buffer",
+        "prompt is too long",
+        "too many tokens",
+        "exceeds the context",
+        "n_ctx",
+        "413 payload too large",
+        "status: 413",
+    ];
+    PATTERNS.iter().any(|p| lower.contains(p))
+}
+
+/// Digest an oversized message/tool dump into high-salience extracted lines plus a bounded head+tail preview.
+pub fn digest_oversized_message(text: &str, max_tokens: u64) -> (String, u64, bool) {
+    let orig_tokens = estimate_tokens(text);
+    if orig_tokens <= max_tokens || max_tokens < 32 {
+        return (text.to_owned(), 0, false);
+    }
+    let max_bytes = (max_tokens as usize) * 4;
+    // Prioritize structured signal lines (errors, decisions, tasks, file refs) before falling back to head+tail.
+    let mut signal_lines: Vec<String> = Vec::new();
+    let mut used = 0usize;
+    let signal_cap = max_bytes / 2;
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        let high_signal = lower.contains("error")
+            || lower.contains("failed")
+            || lower.contains("traceback")
+            || lower.contains("decision:")
+            || lower.contains("constraint:")
+            || lower.contains("todo:")
+            || lower.contains("done:")
+            || lower.contains("blocked")
+            || !extract_refs(trimmed).is_empty();
+        if high_signal {
+            let clipped: String = trimmed.chars().take(200).collect();
+            if used + clipped.len() + 2 <= signal_cap {
+                used += clipped.len() + 2;
+                signal_lines.push(clipped);
+            }
+        }
+    }
+    let head_budget = (max_bytes.saturating_sub(used)).min(max_bytes / 3);
+    let tail_budget = (max_bytes.saturating_sub(used + head_budget)).min(max_bytes / 4);
+    let head: String = text.chars().take(head_budget).collect();
+    let tail: String = {
+        let chars: Vec<char> = text.chars().collect();
+        let start = chars.len().saturating_sub(tail_budget);
+        chars[start..].iter().collect()
+    };
+    let mut out = format!(
+        "Fact: [oversized_tool_digest orig_tokens={orig_tokens}] {}",
+        head.trim()
+    );
+    if !signal_lines.is_empty() {
+        out.push_str("\nExtracted signals: ");
+        out.push_str(&signal_lines.join(" | "));
+    }
+    if !tail.trim().is_empty() && tail.trim() != head.trim() {
+        out.push_str("\nTail: ");
+        out.push_str(tail.trim());
+    }
+    let new_tokens = estimate_tokens(&out);
+    let saved = orig_tokens.saturating_sub(new_tokens);
+    (out, saved, true)
+}
+
+fn looks_like_tool_error_msg(text: &str) -> Option<&'static str> {
+    let lower = text.to_ascii_lowercase();
+    if lower.contains("silently truncates commands at newlines") {
+        return Some("cmd_newline_truncation");
+    }
+    if lower.contains("-32602") || lower.contains("tool call could not be parsed") || lower.contains("invalidparams") {
+        return Some("malformed_tool_call_json");
+    }
+    if lower.contains("unicodeencodeerror") || lower.contains("cp1252") {
+        return Some("cp1252_encoding_error");
+    }
+    if lower.contains("is not recognized as an internal or external command") {
+        return Some("missing_shell_command");
+    }
+    if lower.contains("loop guard") {
+        return Some("loop_guard_triggered");
+    }
+    if lower.contains("traceback (most recent call last)")
+        || lower.contains("\"iserror\":true")
+        || lower.contains("\"iserror\": true")
+        || lower.contains("tool call failed")
+        || lower.contains("executionerror")
+    {
+        return Some("tool_execution_error");
+    }
+    None
+}
+
+fn remediation_for_error_sig(sig: &str) -> &'static str {
+    match sig {
+        "cmd_newline_truncation" => "Write multi-line scripts to a file or use PowerShell single-line/here-string instead of multi-line cmd.exe.",
+        "malformed_tool_call_json" => "Send smaller valid JSON tool arguments (split large file writes into small chunks).",
+        "cp1252_encoding_error" => "Force UTF-8 encoding (PYTHONIOENCODING=utf-8 / encoding='utf-8') instead of Windows cp1252 stdout.",
+        "missing_shell_command" => "Use Windows PowerShell / Python equivalents instead of unavailable POSIX shell commands.",
+        "loop_guard_triggered" => "Stop repeating identical tool arguments; switch approach or verify state from disk first.",
+        _ => "Inspect the root cause of the failing tool output and switch strategy instead of repeating the same call.",
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct GuardedTurnsStats {
+    pub turns: Vec<ContextTurn>,
+    pub oversized_digested: usize,
+    pub collapsed_error_messages: usize,
+    pub error_signatures: BTreeMap<String, usize>,
+    pub reclaimed_tokens: u64,
+}
+
+/// Sanitize turns before compaction/inference: digest oversized tool responses and optionally collapse
+/// repetitive failing tool-error streaks into a single deduplicated constraint + remediation rule.
+pub fn guard_turns_for_scenario(turns: &[ContextTurn], scenario: CompactionScenario) -> GuardedTurnsStats {
+    let max_msg_toks = scenario.max_message_tokens();
+    let collapse = scenario.collapse_error_loops();
+    let mut out_turns: Vec<ContextTurn> = Vec::with_capacity(turns.len());
+    let mut oversized_digested = 0usize;
+    let mut collapsed_error_messages = 0usize;
+    let mut reclaimed_tokens = 0u64;
+    let mut error_signatures: BTreeMap<String, usize> = BTreeMap::new();
+    let mut active_err_sig: Option<&'static str> = None;
+    let mut active_err_streak = 0usize;
+
+    let flush_streak = |sig_opt: &mut Option<&'static str>,
+                        streak: &mut usize,
+                        turn_index: u64,
+                        out_msgs: &mut Vec<ContextMessage>| {
+        if let Some(sig) = sig_opt.take() {
+            if *streak >= 2 {
+                out_msgs.push(ContextMessage {
+                    role: "system".to_owned(),
+                    text: format!(
+                        "Constraint: Tool error `{sig}` repeated {} times through turn {turn_index}; remediation: {}",
+                        *streak,
+                        remediation_for_error_sig(sig)
+                    ),
+                });
+            }
+        }
+        *streak = 0;
+    };
+
+    for turn in turns {
+        let mut new_msgs: Vec<ContextMessage> = Vec::with_capacity(turn.messages.len());
+        for msg in &turn.messages {
+            let trimmed = msg.text.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(sig) = looks_like_tool_error_msg(trimmed) {
+                *error_signatures.entry(sig.to_owned()).or_insert(0) += 1;
+                if collapse {
+                    if active_err_sig == Some(sig) {
+                        active_err_streak += 1;
+                        collapsed_error_messages += 1;
+                        reclaimed_tokens += estimate_tokens(trimmed);
+                        continue;
+                    } else {
+                        flush_streak(&mut active_err_sig, &mut active_err_streak, turn.turn_index, &mut new_msgs);
+                        active_err_sig = Some(sig);
+                        active_err_streak = 1;
+                    }
+                }
+            } else if collapse && active_err_sig.is_some() {
+                flush_streak(&mut active_err_sig, &mut active_err_streak, turn.turn_index, &mut new_msgs);
+            }
+
+            let (body, saved, was_digested) = digest_oversized_message(trimmed, max_msg_toks);
+            if was_digested {
+                oversized_digested += 1;
+                reclaimed_tokens += saved;
+            }
+            new_msgs.push(ContextMessage { role: msg.role.clone(), text: body });
+        }
+        if !new_msgs.is_empty() {
+            out_turns.push(ContextTurn { turn_index: turn.turn_index, messages: new_msgs });
+        }
+    }
+    if collapse && active_err_sig.is_some() {
+        let last_idx = turns.last().map_or(0, |t| t.turn_index);
+        let mut tail_msgs = Vec::new();
+        flush_streak(&mut active_err_sig, &mut active_err_streak, last_idx, &mut tail_msgs);
+        if !tail_msgs.is_empty() {
+            out_turns.push(ContextTurn { turn_index: last_idx, messages: tail_msgs });
+        }
+    }
+
+    GuardedTurnsStats {
+        turns: out_turns,
+        oversized_digested,
+        collapsed_error_messages,
+        error_signatures,
+        reclaimed_tokens,
+    }
+}
+
+/// Classification of real Goose block give-ups & stalls observed in long autonomous goal sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockStallKind {
+    None,
+    EmptyOrTruncated,
+    LeakedRawToolJson,
+    PrematurePermissionAsk,
+    CompactionStopOrLostTask,
+    ToolErrorLoopStall,
+    ExplicitSurrender,
+}
+
+impl BlockStallKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::EmptyOrTruncated => "empty_or_truncated",
+            Self::LeakedRawToolJson => "leaked_raw_tool_json",
+            Self::PrematurePermissionAsk => "premature_permission_ask",
+            Self::CompactionStopOrLostTask => "compaction_stop_or_lost_task",
+            Self::ToolErrorLoopStall => "tool_error_loop_stall",
+            Self::ExplicitSurrender => "explicit_surrender",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct StallDiagnosis {
+    pub stalled: bool,
+    pub kind: BlockStallKind,
+    pub reason: String,
+    pub remediation_hint: String,
+    pub tool_error_streak: usize,
+    pub dominant_error_sig: Option<String>,
+}
+
+impl StallDiagnosis {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "stalled": self.stalled,
+            "kind": self.kind.as_str(),
+            "reason": self.reason,
+            "remediation_hint": self.remediation_hint,
+            "tool_error_streak": self.tool_error_streak,
+            "dominant_error_sig": self.dominant_error_sig,
+        })
+    }
+}
+
+/// Diagnose whether the latest assistant reply indicates a block give-up, leaked tool JSON,
+/// compaction stop, premature permission-ask pause, or tool-error loop stall.
+pub fn detect_block_stall(
+    last_assistant_text: &str,
+    recent_turns: &[ContextTurn],
+    has_open_tasks: bool,
+) -> StallDiagnosis {
+    let trimmed = last_assistant_text.trim();
+    let lower = trimmed.to_ascii_lowercase();
+
+    // Count trailing tool errors across recent turns
+    let mut err_counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+    let mut err_streak = 0usize;
+    for turn in recent_turns.iter().rev().take(6) {
+        for msg in turn.messages.iter().rev() {
+            if let Some(sig) = looks_like_tool_error_msg(&msg.text) {
+                err_streak += 1;
+                *err_counts.entry(sig).or_insert(0) += 1;
+            }
+        }
+    }
+    let dominant_sig = err_counts
+        .into_iter()
+        .max_by_key(|(_, c)| *c)
+        .map(|(s, _)| s);
+
+    // 1. Empty or mid-fence truncated reply
+    let fence_count = trimmed.matches("```").count();
+    if trimmed.is_empty() || fence_count % 2 == 1 || lower.contains("finish_reason=length") {
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::EmptyOrTruncated,
+            reason: "Assistant returned an empty or truncated reply (unclosed code fence / length cutoff).".into(),
+            remediation_hint: "Continue directly from the last completed step in concise chunks without repeating earlier context.".into(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    // 2. Leaked raw JSON tool-call string instead of executing the tool (observed in Goose 20261215_15 msg[2302])
+    if (trimmed.contains("\"name\"") && (trimmed.contains("\"args\"") || trimmed.contains("\"arguments\"")))
+        && (trimmed.contains("\"shell\"") || trimmed.contains("\"command\"") || trimmed.ends_with("}}"))
+    {
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::LeakedRawToolJson,
+            reason: "Assistant emitted a raw tool-call JSON payload as plain text instead of invoking the tool.".into(),
+            remediation_hint: "Invoke the tool using the structured tool-calling interface rather than printing JSON in prose, then complete the remaining open task.".into(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    // 3. Compaction stop or lost prior task (observed in Goose 20261216_3 msg[442, 2205])
+    if lower.contains("conversation-context compaction")
+        || lower.contains("with no prior task")
+        || lower.contains("context was compacted")
+        || lower.contains("do not mention that you read a summary")
+    {
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::CompactionStopOrLostTask,
+            reason: "Turn halted at a context-compaction boundary or lost track of the active task.".into(),
+            remediation_hint: "Resume the pinned active task immediately from the compacted MCP state without asking for confirmation.".into(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    // 4. Tool-error loop stall (>=3 recent tool errors with stop/error explanation)
+    if err_streak >= 3
+        && (lower.contains("error")
+            || lower.contains("failed")
+            || lower.contains("loop guard")
+            || lower.contains("want me to")
+            || has_open_tasks)
+    {
+        let hint = dominant_sig
+            .map(remediation_for_error_sig)
+            .unwrap_or("Switch tool invocation strategy rather than repeating the failing command.");
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::ToolErrorLoopStall,
+            reason: format!("Detected {err_streak} recent tool error(s) leading to a block stall."),
+            remediation_hint: hint.to_owned(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    // 5. Premature permission-ask pause while open tasks remain (observed in Goose 20261215_15 & 20261216_3)
+    const ASK_CUES: [&str; 7] = [
+        "want me to proceed",
+        "want me to continue",
+        "want me to just proceed",
+        "should i proceed",
+        "should i continue",
+        "tell me which",
+        "confirm before i",
+    ];
+    if has_open_tasks && ASK_CUES.iter().any(|c| lower.contains(c)) {
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::PrematurePermissionAsk,
+            reason: "Assistant paused to ask confirmation while verified open tasks remain in compacted memory.".into(),
+            remediation_hint: "Execute the next concrete open task directly under the active constraints without asking for a confirmation menu.".into(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    // 6. Explicit surrender / give-up on a block
+    const SURRENDER_CUES: [&str; 7] = [
+        "cannot proceed",
+        "unable to complete",
+        "giving up",
+        "hit a wall",
+        "stopped here",
+        "exhausted local searches",
+        "what's not done / blocked",
+    ];
+    if SURRENDER_CUES.iter().any(|c| lower.contains(c)) {
+        return StallDiagnosis {
+            stalled: true,
+            kind: BlockStallKind::ExplicitSurrender,
+            reason: "Assistant reported a blocker or gave up before completing the open task.".into(),
+            remediation_hint: "Re-evaluate the active constraints and code refs, isolate the single smallest unblocked sub-step, or emit a structured abstention receipt if truly impossible.".into(),
+            tool_error_streak: err_streak,
+            dominant_error_sig: dominant_sig.map(str::to_owned),
+        };
+    }
+
+    StallDiagnosis {
+        stalled: false,
+        kind: BlockStallKind::None,
+        reason: "No block stall detected.".into(),
+        remediation_hint: String::new(),
+        tool_error_streak: err_streak,
+        dominant_error_sig: dominant_sig.map(str::to_owned),
+    }
+}
+
+/// Synthesize a concise, token-budgeted continuation reprompt using active non-stale MCP memory
+/// plus the exact stall diagnosis & remediation hint.
+pub fn build_recovery_reprompt_text(
+    original_goal: &str,
+    memory_packet: &str,
+    diagnosis: &StallDiagnosis,
+    budget_tokens: u64,
+) -> String {
+    let mut parts = Vec::new();
+    parts.push(format!(
+        "[Pocket Goblin Recovery Reprompt | stall={}]",
+        diagnosis.kind.as_str()
+    ));
+    if !original_goal.trim().is_empty() {
+        let goal_clip: String = original_goal.trim().chars().take(280).collect();
+        parts.push(format!("Active Goal: {goal_clip}"));
+    }
+    if !diagnosis.remediation_hint.is_empty() {
+        parts.push(format!("Recovery Action: {}", diagnosis.remediation_hint));
+    }
+    if !memory_packet.trim().is_empty() {
+        parts.push(format!("Verified Active Context (stale/completed excluded):\n{}", memory_packet.trim()));
+    }
+    parts.push("Proceed directly on the next open step without repeating completed work or asking confirmation.".to_owned());
+    let joined = parts.join("\n\n");
+    let max_bytes = (budget_tokens.max(64) as usize) * 4;
+    if joined.len() <= max_bytes {
+        joined
+    } else {
+        joined.chars().take(max_bytes).collect()
+    }
+}
+
+impl MemoryStore {
+    /// Fork an isolated derivative compaction snapshot at `checkpoint_turn` under `scenario`.
+    /// Slices strictly `turn_index <= checkpoint_turn` (zero future leakage), isolates into its own
+    /// `session_id` (`{base_session_id}@deriv_t{checkpoint_turn}_{scenario}`), digests oversized
+    /// payloads, collapses repeated tool-error streaks, compacts into typed buckets, queries back
+    /// active non-stale memory, diagnoses any stall at the branch point, and synthesizes a recovery reprompt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fork_compaction_derivative(
+        &mut self,
+        base_session_id: &str,
+        repo_path: &str,
+        turns: &[ContextTurn],
+        checkpoint_turn: u64,
+        scenario: CompactionScenario,
+        query: &str,
+        budget_tokens: u64,
+    ) -> Result<Value> {
+        let prefix: Vec<ContextTurn> = turns
+            .iter()
+            .filter(|t| t.turn_index <= checkpoint_turn)
+            .cloned()
+            .collect();
+        let deriv_session = format!("{base_session_id}@deriv_t{checkpoint_turn}_{}", scenario.as_str());
+        let raw_source_tokens: u64 = prefix
+            .iter()
+            .flat_map(|t| t.messages.iter())
+            .map(|m| estimate_tokens(&m.text))
+            .sum();
+
+        let guarded = guard_turns_for_scenario(&prefix, scenario);
+        let summary = self.ingest_turns(&deriv_session, repo_path, &guarded.turns, Some(budget_tokens.max(256) * 2))?;
+
+        let effective_query = if query.trim().is_empty() {
+            prefix
+                .iter()
+                .flat_map(|t| t.messages.iter())
+                .find(|m| m.role == "user")
+                .map(|m| m.text.chars().take(240).collect::<String>())
+                .unwrap_or_else(|| "active tasks constraints code refs".to_owned())
+        } else {
+            query.to_owned()
+        };
+
+        let recall = self.query_with_options(
+            &effective_query,
+            None,
+            Some(&deriv_session),
+            budget_tokens.max(128),
+            RecallSelector::Typed,
+            1,
+            scenario.exclude_stale_status(),
+        );
+        let packet = recall["packet"].as_str().unwrap_or_default().to_owned();
+        let packet_tokens = recall["packet_tokens"].as_u64().unwrap_or(0);
+        let has_open_tasks = recall["counts_by_bucket"]
+            .get("tasks")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            > 0;
+
+        let last_asst = prefix
+            .iter()
+            .rev()
+            .flat_map(|t| t.messages.iter().rev())
+            .find(|m| m.role == "assistant")
+            .map(|m| m.text.as_str())
+            .unwrap_or("");
+        let diagnosis = detect_block_stall(last_asst, &prefix, has_open_tasks);
+        let reprompt = build_recovery_reprompt_text(&effective_query, &packet, &diagnosis, budget_tokens.max(256));
+        let reprompt_tokens = estimate_tokens(&reprompt);
+
+        let total_compression_ratio = if raw_source_tokens == 0 {
+            1.0
+        } else {
+            ((packet_tokens as f64) / (raw_source_tokens as f64) * 10000.0).round() / 10000.0
+        };
+
+        Ok(json!({
+            "derivative_session_id": deriv_session,
+            "base_session_id": base_session_id,
+            "checkpoint_turn": checkpoint_turn,
+            "scenario": scenario.as_str(),
+            "prefix_turns": prefix.len(),
+            "raw_source_tokens": raw_source_tokens,
+            "reclaimed_by_guard_tokens": guarded.reclaimed_tokens,
+            "oversized_messages_digested": guarded.oversized_digested,
+            "collapsed_error_messages": guarded.collapsed_error_messages,
+            "error_signatures": guarded.error_signatures,
+            "compaction": summary.to_json(),
+            "recall_packet_tokens": packet_tokens,
+            "recall_items_returned": recall["items_returned"],
+            "recall_suppressed_stale": recall["suppressed_count"],
+            "recall_counts_by_bucket": recall["counts_by_bucket"],
+            "total_compression_ratio": total_compression_ratio,
+            "stall_diagnosis": diagnosis.to_json(),
+            "recovery_packet": packet,
+            "recovery_reprompt": reprompt,
+            "recovery_reprompt_tokens": reprompt_tokens,
+        }))
+    }
+}
+
 /// Format one memory bullet concisely, only appending `[refs: ...]` for refs not already in `text`.
 fn format_memory_bullet(item: &MemoryItem) -> String {
     let extra_refs: Vec<&str> = item
@@ -1838,6 +2437,58 @@ pub fn memory_mcp_tools() -> Value {
                 },
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "recover_context_buffer",
+            "description": "Recover from a context-buffer overflow or pressure spiral by digesting oversized tool payloads, collapsing repetitive tool-error streaks, compacting turns into MCP, and returning an active non-stale recovery packet.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "repo_path": {"type": "string"},
+                    "turns": {"type": "array"},
+                    "query": {"type": "string"},
+                    "budget_tokens": {"type": "integer", "minimum": 64, "maximum": 32768},
+                    "scenario": {"type": "string", "enum": ["standard", "buffer_overflow_recovery", "block_giveup_resume", "constraint_pivot", "tool_loop_escape"]}
+                },
+                "required": ["turns"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "build_recovery_reprompt",
+            "description": "Diagnose whether the agent gave up on a block (leaked raw tool JSON, compaction stop, premature permission ask, tool-error loop, or explicit surrender) and synthesize a concise context-managed recovery reprompt.",
+            "annotations": {"readOnlyHint": true},
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "goal": {"type": "string"},
+                    "last_assistant_text": {"type": "string"},
+                    "recent_turns": {"type": "array"},
+                    "budget_tokens": {"type": "integer", "minimum": 64, "maximum": 8192}
+                },
+                "required": ["last_assistant_text"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "fork_compaction_derivative",
+            "description": "Create an isolated derivative compaction branch at a specific checkpoint turn (zero future leakage, isolated derivative session_id) under a named compaction scenario, returning metrics and a ready-to-send recovery reprompt.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "base_session_id": {"type": "string"},
+                    "repo_path": {"type": "string"},
+                    "turns": {"type": "array"},
+                    "checkpoint_turn": {"type": "integer", "minimum": 1},
+                    "scenario": {"type": "string", "enum": ["standard", "buffer_overflow_recovery", "block_giveup_resume", "constraint_pivot", "tool_loop_escape"]},
+                    "query": {"type": "string"},
+                    "budget_tokens": {"type": "integer", "minimum": 64, "maximum": 32768}
+                },
+                "required": ["turns", "checkpoint_turn"],
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -1915,6 +2566,127 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
             let session_id = arguments.get("session_id").and_then(Value::as_str);
             let store = MemoryStore::load_or_new(store_path)?;
             Ok(store.status(session_id))
+        }
+        "recover_context_buffer" => {
+            let session_id = arguments.get("session_id").and_then(Value::as_str).unwrap_or("default");
+            let repo_path = arguments.get("repo_path").and_then(Value::as_str).unwrap_or("");
+            let query = arguments.get("query").and_then(Value::as_str).unwrap_or("");
+            let budget_tokens = arguments.get("budget_tokens").and_then(Value::as_u64).unwrap_or(512);
+            let scenario = match arguments.get("scenario").and_then(Value::as_str) {
+                Some(s) => CompactionScenario::from_str(s).ok_or_else(|| anyhow!("unknown scenario {s}"))?,
+                None => CompactionScenario::BufferOverflowRecovery,
+            };
+            let arr = arguments
+                .get("turns")
+                .and_then(Value::as_array)
+                .ok_or_else(|| anyhow!("recover_context_buffer requires turns"))?;
+            let turns: Vec<ContextTurn> = arr
+                .iter()
+                .enumerate()
+                .map(|(i, v)| ContextTurn::from_json(v, (i + 1) as u64))
+                .collect::<Result<Vec<_>>>()?;
+            let max_turn = turns.iter().map(|t| t.turn_index).max().unwrap_or(1);
+            let guarded = guard_turns_for_scenario(&turns, scenario);
+            let mut store = MemoryStore::load_or_new(store_path)?;
+            let summary = store.ingest_turns(session_id, repo_path, &guarded.turns, Some(budget_tokens.max(256) * 2))?;
+            let recall = store.query_with_options(
+                if query.is_empty() { "active constraints tasks code_refs" } else { query },
+                None,
+                Some(session_id),
+                budget_tokens,
+                RecallSelector::Typed,
+                1,
+                scenario.exclude_stale_status(),
+            );
+            Ok(json!({
+                "session_id": session_id,
+                "max_turn": max_turn,
+                "scenario": scenario.as_str(),
+                "oversized_messages_digested": guarded.oversized_digested,
+                "collapsed_error_messages": guarded.collapsed_error_messages,
+                "error_signatures": guarded.error_signatures,
+                "reclaimed_by_guard_tokens": guarded.reclaimed_tokens,
+                "compaction": summary.to_json(),
+                "recovery_packet": recall["packet"],
+                "recovery_packet_tokens": recall["packet_tokens"],
+                "suppressed_stale": recall["suppressed_count"],
+                "items_returned": recall["items_returned"],
+            }))
+        }
+        "build_recovery_reprompt" => {
+            let session_id = arguments.get("session_id").and_then(Value::as_str);
+            let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
+            let last_assistant = arguments
+                .get("last_assistant_text")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("build_recovery_reprompt requires last_assistant_text"))?;
+            let budget_tokens = arguments.get("budget_tokens").and_then(Value::as_u64).unwrap_or(512);
+            let recent_turns: Vec<ContextTurn> = match arguments.get("recent_turns").and_then(Value::as_array) {
+                Some(arr) => arr
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| ContextTurn::from_json(v, (i + 1) as u64))
+                    .collect::<Result<Vec<_>>>()?,
+                None => Vec::new(),
+            };
+            let store = MemoryStore::load_or_new(store_path)?;
+            let recall = store.query_with_options(
+                if goal.is_empty() { "active tasks constraints code_refs" } else { goal },
+                None,
+                session_id,
+                budget_tokens.saturating_sub(96).max(64),
+                RecallSelector::Typed,
+                1,
+                true,
+            );
+            let packet = recall["packet"].as_str().unwrap_or_default();
+            let has_open_tasks = recall["counts_by_bucket"]
+                .get("tasks")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                > 0;
+            let diagnosis = detect_block_stall(last_assistant, &recent_turns, has_open_tasks);
+            let reprompt = build_recovery_reprompt_text(goal, packet, &diagnosis, budget_tokens);
+            Ok(json!({
+                "diagnosis": diagnosis.to_json(),
+                "reprompt": reprompt,
+                "reprompt_tokens": estimate_tokens(&reprompt),
+                "memory_items_used": recall["items_returned"],
+                "suppressed_stale": recall["suppressed_count"],
+            }))
+        }
+        "fork_compaction_derivative" => {
+            let base_session_id = arguments.get("base_session_id").and_then(Value::as_str).unwrap_or("session");
+            let repo_path = arguments.get("repo_path").and_then(Value::as_str).unwrap_or("");
+            let checkpoint_turn = arguments
+                .get("checkpoint_turn")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| anyhow!("fork_compaction_derivative requires checkpoint_turn"))?;
+            let scenario = match arguments.get("scenario").and_then(Value::as_str) {
+                Some(s) => CompactionScenario::from_str(s).ok_or_else(|| anyhow!("unknown scenario {s}"))?,
+                None => CompactionScenario::BufferOverflowRecovery,
+            };
+            let query = arguments.get("query").and_then(Value::as_str).unwrap_or("");
+            let budget_tokens = arguments.get("budget_tokens").and_then(Value::as_u64).unwrap_or(512);
+            let arr = arguments
+                .get("turns")
+                .and_then(Value::as_array)
+                .ok_or_else(|| anyhow!("fork_compaction_derivative requires turns"))?;
+            let turns: Vec<ContextTurn> = arr
+                .iter()
+                .enumerate()
+                .map(|(i, v)| ContextTurn::from_json(v, (i + 1) as u64))
+                .collect::<Result<Vec<_>>>()?;
+            let mut store = MemoryStore::load_or_new(store_path)?;
+            store.fork_compaction_derivative(
+                base_session_id,
+                repo_path,
+                &turns,
+                checkpoint_turn,
+                scenario,
+                query,
+                budget_tokens,
+            )
         }
         other => bail!("unknown tool {other}"),
     })();
@@ -2257,6 +3029,118 @@ mod tests {
         assert!(pkt.contains("status=active"));
         assert!(!pkt.contains("status=superseded"));
         assert!(!pkt.contains("status=revoked"));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn buffer_guard_digests_oversized_tool_dumps_and_collapses_error_streaks() {
+        let huge_dump = format!(
+            "findstr output start\nConstraint: Must keep VRAM under 10GB.\n{}\nError: cp1252 UnicodeEncodeError at end.",
+            "noise line padding 0123456789 ".repeat(800)
+        );
+        let turns = vec![
+            ContextTurn {
+                turn_index: 1,
+                messages: vec![ContextMessage { role: "user".into(), text: huge_dump }],
+            },
+            ContextTurn {
+                turn_index: 2,
+                messages: vec![
+                    ContextMessage { role: "user".into(), text: "cmd.exe silently truncates commands at newlines — use single-line".into() },
+                    ContextMessage { role: "user".into(), text: "cmd.exe silently truncates commands at newlines — failed again".into() },
+                    ContextMessage { role: "user".into(), text: "cmd.exe silently truncates commands at newlines — third failure".into() },
+                ],
+            },
+        ];
+        let guarded = guard_turns_for_scenario(&turns, CompactionScenario::BufferOverflowRecovery);
+        assert_eq!(guarded.oversized_digested, 1);
+        assert_eq!(guarded.collapsed_error_messages, 2);
+        assert!(guarded.reclaimed_tokens > 4000);
+        assert_eq!(guarded.error_signatures.get("cmd_newline_truncation"), Some(&3));
+        assert!(is_context_buffer_error("HTTP 400: context_length_exceeded (prompt is too long)"));
+        assert!(!is_context_buffer_error("HTTP 500: temporary upstream restart"));
+    }
+
+    #[test]
+    fn stall_detector_catches_leaked_tool_json_compaction_stop_and_permission_ask() {
+        let d1 = detect_block_stall(
+            r#"{"name":"shell","args":{"command":"dir C:\\repo"}}"#,
+            &[],
+            true,
+        );
+        assert!(d1.stalled && d1.kind == BlockStallKind::LeakedRawToolJson);
+
+        let d2 = detect_block_stall(
+            "The stop was the conversation-context compaction, not a real failure.",
+            &[],
+            true,
+        );
+        assert!(d2.stalled && d2.kind == BlockStallKind::CompactionStopOrLostTask);
+
+        let d3 = detect_block_stall(
+            "Want me to just proceed with the actual lightcone_extra.py fix now?",
+            &[],
+            true,
+        );
+        assert!(d3.stalled && d3.kind == BlockStallKind::PrematurePermissionAsk);
+
+        let d4 = detect_block_stall("Completed all 27 unit tests and pushed commit abc123.", &[], false);
+        assert!(!d4.stalled && d4.kind == BlockStallKind::None);
+    }
+
+    #[test]
+    fn fork_compaction_derivative_isolates_checkpoints_with_zero_future_leakage() {
+        let path = temp_store("derivative");
+        let turns = vec![
+            ContextTurn {
+                turn_index: 1,
+                messages: vec![ContextMessage {
+                    role: "user".into(),
+                    text: "Decision: Pin baseline to v3. TODO: Verify lightcone sweep in src/alife/syds.py.".into(),
+                }],
+            },
+            ContextTurn {
+                turn_index: 2,
+                messages: vec![
+                    ContextMessage { role: "assistant".into(), text: "The stop was the conversation-context compaction, not a real failure.".into() },
+                ],
+            },
+            ContextTurn {
+                turn_index: 3,
+                messages: vec![ContextMessage {
+                    role: "user".into(),
+                    text: "Decision: SECRET_FUTURE_TURN3_TOKEN must never leak into checkpoint 2.".into(),
+                }],
+            },
+        ];
+        let mut store = MemoryStore::load_or_new(&path).unwrap();
+        let d2 = store
+            .fork_compaction_derivative(
+                "goose_chat_1",
+                "/repo",
+                &turns,
+                2,
+                CompactionScenario::BlockGiveupResume,
+                "lightcone sweep",
+                384,
+            )
+            .unwrap();
+        let d3 = store
+            .fork_compaction_derivative(
+                "goose_chat_1",
+                "/repo",
+                &turns,
+                3,
+                CompactionScenario::ConstraintPivot,
+                "SECRET_FUTURE_TURN3_TOKEN",
+                384,
+            )
+            .unwrap();
+        assert_eq!(d2["derivative_session_id"], "goose_chat_1@deriv_t2_block_giveup_resume");
+        assert_eq!(d2["stall_diagnosis"]["kind"], "compaction_stop_or_lost_task");
+        assert!(!d2["recovery_packet"].as_str().unwrap().contains("SECRET_FUTURE_TURN3_TOKEN"));
+        assert!(d2["recovery_reprompt"].as_str().unwrap().contains("Pocket Goblin Recovery Reprompt"));
+        assert!(d3["recovery_packet"].as_str().unwrap().contains("SECRET_FUTURE_TURN3_TOKEN"));
         std::fs::remove_file(&path).unwrap();
     }
 }
