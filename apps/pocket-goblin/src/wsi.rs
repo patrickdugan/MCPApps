@@ -557,6 +557,52 @@ pub fn verify_manifest_model_shas(manifest: &Value, expected_shas: &[String]) ->
     Ok(())
 }
 
+/// Validate a 64-character lowercase hex SHA-256 digest.
+pub fn normalize_sha256_hex(raw: &str) -> Result<String> {
+    let s = raw.trim().to_ascii_lowercase();
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        bail!("invalid SHA-256 hex digest '{raw}' (expected 64 hex chars)");
+    }
+    Ok(s)
+}
+
+/// Fail-closed publisher/trust allowlist verification on an inspected `.moipatch` manifest.
+///
+/// A matching CDN hash verifies byte integrity against a catalog, NOT who should be trusted
+/// to supply behavioral weight edits. When `require_approval` is true or `approved_shas` is
+/// non-empty, only artifacts whose `file_sha256` appears in `approved_shas` are allowed.
+pub fn verify_manifest_approved(
+    manifest: &Value,
+    approved_shas: &[String],
+    require_approval: bool,
+) -> Result<()> {
+    let name = manifest
+        .get("name")
+        .and_then(Value::as_str)
+        .or_else(|| manifest.get("path").and_then(Value::as_str))
+        .unwrap_or("<artifact>");
+    if approved_shas.is_empty() {
+        if require_approval {
+            bail!(
+                "untrusted WSI patch '{name}': a matching hash verifies bytes, not publisher trust; \
+                 keep auto-activation off or supply an explicit --wsi-approved-patch <SHA256> allowlist"
+            );
+        }
+        return Ok(());
+    }
+    let file_sha = manifest
+        .get("file_sha256")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !approved_shas.iter().any(|s| s.eq_ignore_ascii_case(&file_sha)) {
+        bail!(
+            "untrusted WSI patch '{name}' (file_sha256={file_sha}) is not in the explicit --wsi-approved-patch trust allowlist"
+        );
+    }
+    Ok(())
+}
+
 // ---- WSI Hot-Swap HTTP Client (`wsi/serve.py`) ----
 
 #[derive(Debug, Clone)]
@@ -1178,6 +1224,10 @@ mod tests {
         assert_eq!(inspected["n_edits"], json!(1));
         assert!(verify_manifest_model_shas(&inspected, &["a".repeat(64)]).is_ok());
         assert!(verify_manifest_model_shas(&inspected, &["b".repeat(64)]).is_err());
+        let mp_sha = inspected["file_sha256"].as_str().unwrap().to_string();
+        assert!(verify_manifest_approved(&inspected, &[mp_sha.clone()], true).is_ok());
+        assert!(verify_manifest_approved(&inspected, &[], true).is_err());
+        assert!(verify_manifest_approved(&inspected, &["f".repeat(64)], false).is_err());
 
         let mm_path = dir.join("alice.moimem");
         let mm_manifest = json!({

@@ -430,8 +430,25 @@ def main() -> int:
             assert r_guard.returncode != 0, "expected routed patch in always_on mode to be rejected"
             assert "always_on" in r_guard.stderr
 
-            # 3. Full WSI interop turn: Hot-Swap + API CDN auto-activate + WSI MCP + audit + restore-on-exit
+            # 2b. --wsi-cdn-auto-activate WITHOUT --wsi-approved-patch must fail closed
+            r_unapproved_cdn = subprocess.run(
+                [
+                    str(binary),
+                    "--no-context",
+                    "--task", "test unapproved cdn auto-activate",
+                    "--base-url", f"http://127.0.0.1:{hs_port}/v1/",
+                    "--wsi-cdn-url", f"http://127.0.0.1:{cdn_port}",
+                    "--wsi-cdn-auto-activate",
+                ],
+                capture_output=True, text=True, timeout=30,
+            )
+            assert r_unapproved_cdn.returncode != 0, "expected unapproved --wsi-cdn-auto-activate to fail closed"
+            assert "approved" in r_unapproved_cdn.stderr.lower()
+
+            # 3. Full WSI interop turn: Hot-Swap + API CDN (explicitly approved SHAs) + WSI MCP + audit + restore-on-exit
             cache_dir = root / "cdn_cache"
+            approved_routed_sha = _sha256_bytes(art["routed_patch"].read_bytes())
+            approved_static_sha = _sha256_bytes(art["static_patch"].read_bytes())
             r_turn1 = subprocess.run(
                 [
                     str(binary),
@@ -440,6 +457,8 @@ def main() -> int:
                     "--base-url", f"http://127.0.0.1:{hs_port}/v1/",
                     "--model", "auto",
                     "--wsi-patch", f"sfw={art['routed_patch']}",
+                    "--wsi-approved-patch", approved_routed_sha,
+                    "--wsi-approved-patch", approved_static_sha,
                     "--wsi-mode", "auto",
                     "--wsi-cdn-url", f"http://127.0.0.1:{cdn_port}",
                     "--wsi-cdn-mode", "api",

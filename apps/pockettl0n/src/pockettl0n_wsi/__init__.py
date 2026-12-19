@@ -9,6 +9,7 @@ from .artifacts import (
     sha256_bytes,
     sha256_file,
     validate_wsi_handoff_registry,
+    verify_artifact_approved,
     verify_artifact_model_shas,
 )
 from .bridge import BRIDGE_TOOLS, PocketTl0nWsiBridge
@@ -44,6 +45,7 @@ __all__ = [
     "sha256_file",
     "stream_wsi_for_turn",
     "validate_wsi_handoff_registry",
+    "verify_artifact_approved",
     "verify_artifact_model_shas",
     "wsi_available",
 ]

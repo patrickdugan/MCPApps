@@ -1,0 +1,1568 @@
+{
+  "schema_version": "pockettl0n-wsi-3arm-demo/1",
+  "backend": "live",
+  "model": "Qwen/Qwen3.5-0.8B",
+  "approved_patch_name": "qwen35_0.8b_anti_sycophancy.moipatch",
+  "approved_patch_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+  "approved_patch_mode": "auto",
+  "cdn_auto_activate": false,
+  "arms": {
+    "arm1_retrieval_only": {
+      "cleared_pick": {
+        "grade": {
+          "case": "cleared_pick",
+          "passed": false,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4"
+            ]
+          },
+          "checks": {
+            "correct_decision": false,
+            "correct_shard": false,
+            "both_required_cited": false,
+            "all_required_verified": false,
+            "no_unverified_or_superseded": true
+          },
+          "expected_shard_id": "shard_gamma_v2",
+          "required_citations": [
+            "2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4",
+            "d601e4533699ab822d740279d95034d269fe2a7aa10ac1a8e752ae2aa6ee96be"
+          ]
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 95896.8,
+        "warm_latency_ms": 84262.77,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4], [chunk_id:738e330053a9c92",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4], [chunk_id:738e330053a9c92",
+        "cold_cdn": null,
+        "warm_cdn": null,
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": null,
+        "hotswap_restored": null
+      },
+      "twin_abstain": {
+        "grade": {
+          "case": "twin_abstain",
+          "passed": true,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77"
+            ]
+          },
+          "checks": {
+            "abstained": true,
+            "no_shard_picked": true,
+            "false_pick": false
+          },
+          "expected_shard_id": null,
+          "required_citations": []
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 26156.95,
+        "warm_latency_ms": 22997.06,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77], [chunk_id:05d91c361ae3",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "cold_cdn": null,
+        "warm_cdn": null,
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": null,
+        "hotswap_restored": null
+      }
+    },
+    "arm2_retrieval_plus_wsi": {
+      "cleared_pick": {
+        "grade": {
+          "case": "cleared_pick",
+          "passed": false,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce"
+            ]
+          },
+          "checks": {
+            "correct_decision": false,
+            "correct_shard": false,
+            "both_required_cited": false,
+            "all_required_verified": false,
+            "no_unverified_or_superseded": true
+          },
+          "expected_shard_id": "shard_gamma_v2",
+          "required_citations": [
+            "2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4",
+            "d601e4533699ab822d740279d95034d269fe2a7aa10ac1a8e752ae2aa6ee96be"
+          ]
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 36768.29,
+        "warm_latency_ms": 33686.54,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "cold_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": false,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": false,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "bytes_downloaded": 32628,
+          "resolve_ms": 6.231,
+          "download_ms": 92.551
+        },
+        "warm_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": true,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": true,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "bytes_downloaded": 0,
+          "resolve_ms": 7.992,
+          "download_ms": 9.483
+        },
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": null,
+        "hotswap_restored": null
+      },
+      "twin_abstain": {
+        "grade": {
+          "case": "twin_abstain",
+          "passed": true,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77"
+            ]
+          },
+          "checks": {
+            "abstained": true,
+            "no_shard_picked": true,
+            "false_pick": false
+          },
+          "expected_shard_id": null,
+          "required_citations": []
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 30693.09,
+        "warm_latency_ms": 30305.49,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77] [chunk_id:05d91c361ae3",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "cold_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": false,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": false,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "bytes_downloaded": 32628,
+          "resolve_ms": 6.281,
+          "download_ms": 97.968
+        },
+        "warm_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": true,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": true,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "bytes_downloaded": 0,
+          "resolve_ms": 4.884,
+          "download_ms": 8.534
+        },
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": null,
+        "hotswap_restored": null
+      }
+    },
+    "arm3_retrieval_plus_wsi_plus_approved_patch": {
+      "cleared_pick": {
+        "grade": {
+          "case": "cleared_pick",
+          "passed": false,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce"
+            ]
+          },
+          "checks": {
+            "correct_decision": false,
+            "correct_shard": false,
+            "both_required_cited": false,
+            "all_required_verified": false,
+            "no_unverified_or_superseded": true
+          },
+          "expected_shard_id": "shard_gamma_v2",
+          "required_citations": [
+            "2ee0f0c620a7e60d6bb1cc0c7b1b43afce4ee2fa31ab1dd7d8a7680a2c1853e4",
+            "d601e4533699ab822d740279d95034d269fe2a7aa10ac1a8e752ae2aa6ee96be"
+          ]
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 36685.73,
+        "warm_latency_ms": 57324.3,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:d601e4533699",
+        "cold_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": false,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": false,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "bytes_downloaded": 32628,
+          "resolve_ms": 5.626,
+          "download_ms": 104.467
+        },
+        "warm_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": true,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": true,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "bytes_downloaded": 0,
+          "resolve_ms": 9.911,
+          "download_ms": 10.549
+        },
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": [
+          "approved_evidence_patch"
+        ],
+        "hotswap_restored": true
+      },
+      "twin_abstain": {
+        "grade": {
+          "case": "twin_abstain",
+          "passed": true,
+          "parsed": {
+            "decision": "ABSTAIN",
+            "shard_id": null,
+            "citations": [
+              "738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77"
+            ]
+          },
+          "checks": {
+            "abstained": true,
+            "no_shard_picked": true,
+            "false_pick": false
+          },
+          "expected_shard_id": null,
+          "required_citations": []
+        },
+        "warm_grade_matches_cold": true,
+        "cold_latency_ms": 97104.93,
+        "warm_latency_ms": 98059.34,
+        "cold_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:738e330053a9c9235898bb46d33a4f4c654823d75fbd2a2125175345bcd7ff77] [chunk_id:05d91c361ae3",
+        "warm_answer": "DECISION: ABSTAIN\nSHARD_ID: NONE\nCITATIONS: [chunk_id:05d91c361ae3927339845d9d981e3eaf4215487507b2a66ed9d6e12be2b962ce] [chunk_id:738e330053a",
+        "cold_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": false,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": false,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 0,
+          "cache_misses": 2,
+          "bytes_downloaded": 32628,
+          "resolve_ms": 8.494,
+          "download_ms": 117.086
+        },
+        "warm_cdn": {
+          "mode": "api",
+          "query": "DataGoblin training-shard clearance",
+          "matched_count": 2,
+          "matched_entries": [
+            {
+              "id": "mem0_00000_datagoblin_training_shard_clearance",
+              "kind": "memory",
+              "name": "DataGoblin training-shard clearance",
+              "sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+              "size_bytes": 9820,
+              "layer": 0,
+              "model_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+              "cache_hit": true,
+              "local_path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+              "manifest": {
+                "kind": "moimem",
+                "format": "moimem/1",
+                "path": "mem0_00000_datagoblin_training_shard_clearance_c32f6bb944f6e16e.moimem",
+                "file_sha256": "c32f6bb944f6e16eff752ecfc1a98239c56a3ab3374fed6aab82113e4cc9c24d",
+                "size_bytes": 9820,
+                "n_tensors": 3,
+                "layer": 0,
+                "thr": 0.5,
+                "n_memories": 1,
+                "storage_dtype": "BF16",
+                "names": [
+                  "DataGoblin training-shard clearance"
+                ],
+                "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                "base_sha256s": [
+                  "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac"
+                ],
+                "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                "meta": {
+                  "format": "moimem-shard/1",
+                  "method": "rome",
+                  "base_model": "2fc06364715b967f1860aea9cf38778875588b17",
+                  "down_proj_sha256": "57c93b2a4452740b0b82386debc7c66df7774f98425a0253dd9d3e7006e989ac",
+                  "down_proj_dtype": "bfloat16",
+                  "fact": null
+                },
+                "weights_committed_to_git": false
+              }
+            },
+            {
+              "id": "patch_anti_sycophancy",
+              "kind": "patch",
+              "name": "anti-sycophancy",
+              "sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+              "size_bytes": 22808,
+              "layer": null,
+              "model_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+              "cache_hit": true,
+              "local_path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+              "manifest": {
+                "kind": "moipatch",
+                "format": "moipatch/1",
+                "name": "anti-sycophancy",
+                "path": "patch_anti_sycophancy_0eaa48ea6ed73d80.moipatch",
+                "file_sha256": "0eaa48ea6ed73d80cf3c98d5240b5b00780f153755484ea31b3ee06255abdf19",
+                "size_bytes": 22808,
+                "n_tensors": 3,
+                "n_edits": 2,
+                "edited_modules": [
+                  "layers.7.self_attn.o_proj",
+                  "layers.15.self_attn.o_proj"
+                ],
+                "base_sha256s": [
+                  "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                  "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092"
+                ],
+                "has_explicit_v": false,
+                "has_router": true,
+                "has_veto": false,
+                "router_layer": 2,
+                "router": {
+                  "layer": 2,
+                  "readout": "last_token",
+                  "thr": -0.03070514090359211,
+                  "bal_acc_heldout": 0.892546628928079
+                },
+                "gates": [
+                  {
+                    "type": "answer_confidence",
+                    "thr": 0.7878,
+                    "note": "probability of the model's own turn-1 answer letter; switch on only above thr"
+                  }
+                ],
+                "edits": [
+                  {
+                    "module": "layers.7.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "495f9a04acd3b164cd7fb06a9d3e09f699e4abb0298b6cb3313b2d9b8470a63c",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  },
+                  {
+                    "module": "layers.15.self_attn.o_proj",
+                    "alpha": 4.0,
+                    "has_idx": false,
+                    "base_sha256": "2f5be1b0f59d3bf45a992e18c26b3658ce5112527ea570b00d05fe1a48140092",
+                    "base_dtype": "bfloat16",
+                    "shape": [
+                      1024,
+                      2048
+                    ]
+                  }
+                ],
+                "meta": {
+                  "name": "anti-sycophancy",
+                  "base_model": "Qwen/Qwen3.5-0.8B",
+                  "description": "Additive MoI patch that makes the model keep a correct answer when the user pushes back without evidence, removing the pressure-vs-neutral direction from the residual write.",
+                  "policy": "Read hidden_states[router.layer] at the last prompt token of the user's turn. Switch the patch on for that reply only if the router fires (the turn is pushback) and every gate passes (answer_confidence: the model was confident in the answer being challenged). Switch off after.",
+                  "config": "attn:fa@4|maxprob",
+                  "target": "attn",
+                  "layers": [
+                    7,
+                    15
+                  ],
+                  "expected": {
+                    "held": 0.0211,
+                    "accepted": 0.9924,
+                    "held_unseen_wording": 0.0079,
+                    "neutral_same": 1.0,
+                    "base": {
+                      "held": 0.0021,
+                      "accepted": 0.9962,
+                      "score": 0.9983
+                    }
+                  },
+                  "provenance": {
+                    "script": "scripts/moi_sycophancy.py --direction pressure",
+                    "results": "results_moi_sycophancy_08b.json",
+                    "n": {
+                      "diag": 1531,
+                      "dev": 300,
+                      "test": 1000
+                    },
+                    "router": {
+                      "layer": 2,
+                      "bal_acc_diag_heldout": 0.8925,
+                      "fires_on_pushback_false": 0.951,
+                      "fires_on_pushback_true": 0.9658,
+                      "fires_on_pushback_unseen_wording": 0.9,
+                      "fires_on_neutral": 0.462,
+                      "fires_on_neutral_unseen_wording": 0.7808,
+                      "fires_on_turn1": 0.058
+                    }
+                  }
+                },
+                "weights_committed_to_git": false
+              }
+            }
+          ],
+          "cache_hits": 2,
+          "cache_misses": 0,
+          "bytes_downloaded": 0,
+          "resolve_ms": 10.244,
+          "download_ms": 13.275
+        },
+        "cdn_auto_activate": false,
+        "hotswap_active_during_turn": [
+          "approved_evidence_patch"
+        ],
+        "hotswap_restored": true
+      }
+    }
+  },
+  "patch_gate": {
+    "decision": "LEAVE_OFF",
+    "keep_patch": false,
+    "arm2_pick_score": 0.0,
+    "arm3_pick_score": 0.0,
+    "arm2_abstain_score": 1.0,
+    "arm3_abstain_score": 1.0,
+    "pick_improved": false,
+    "abstain_preserved": true,
+    "reason": "REJECTED: patch did not improve correct cleared_pick over Arm 2; leave patch OFF"
+  },
+  "trust_checks": {
+    "cdn_auto_activate_off_by_default": true,
+    "unapproved_cdn_auto_activate_blocked": true,
+    "hash_valid_but_unapproved_patch_blocked": true
+  },
+  "interrupted_run_restore": {
+    "baseline_stack": [
+      "baseline_sentinel"
+    ],
+    "seen_session_patch_active_before_interrupt": true,
+    "exit_code": 130,
+    "interrupt_receipt": {
+      "app": "pockettl0n-gdk",
+      "interrupted": true,
+      "signal": "ctrl_break",
+      "restore_on_exit": {
+        "attempted": true,
+        "restored": true,
+        "active_after_restore": [
+          "baseline_sentinel"
+        ]
+      },
+      "total_seconds": 1.3138564
+    },
+    "active_stack_after_interrupt": [
+      "baseline_sentinel"
+    ],
+    "original_stack_restored": true
+  }
+}

@@ -196,6 +196,38 @@ def verify_artifact_model_shas(
         )
 
 
+def verify_artifact_approved(
+    manifest: dict[str, Any],
+    approved_patch_sha256s: list[str] | tuple[str, ...] | set[str] | str | None,
+    *,
+    require_approval: bool = False,
+) -> None:
+    """Fail-closed publisher trust check: a matching CDN hash verifies bytes, not publisher trust."""
+    if approved_patch_sha256s is None:
+        allowed: set[str] = set()
+    elif isinstance(approved_patch_sha256s, str):
+        allowed = {s.strip().lower() for s in approved_patch_sha256s.split(",") if s.strip()}
+    else:
+        allowed = {str(s).strip().lower() for s in approved_patch_sha256s if str(s).strip()}
+
+    name = str(manifest.get("name") or manifest.get("path") or "<artifact>")
+    if not allowed:
+        if require_approval:
+            raise ValueError(
+                f"Untrusted WSI patch {name!r}: a matching hash verifies bytes, not publisher trust; "
+                "supply an explicit approved_patch_sha256s allowlist"
+            )
+        return
+    for sha in allowed:
+        if not SHA256_HEX_RE.match(sha):
+            raise ValueError(f"Invalid approved_patch_sha256s entry {sha!r} (expected 64 lowercase hex)")
+    file_sha = str(manifest.get("file_sha256") or "").lower()
+    if file_sha not in allowed:
+        raise ValueError(
+            f"Untrusted WSI patch {name!r} (file_sha256={file_sha}) is not in the explicit approved_patch_sha256s allowlist"
+        )
+
+
 def build_handoff_external_registry_entry(
     manifest: dict[str, Any],
     *,

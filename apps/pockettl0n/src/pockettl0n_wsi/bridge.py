@@ -119,6 +119,8 @@ BRIDGE_TOOLS: list[dict[str, Any]] = [
             "mode": {"type": "string", "enum": ["auto", "always_on", "off"]},
             "allow_routed_always_on": {"type": "boolean"},
             "expected_model_shas": {"type": "array", "items": {"type": "string"}},
+            "approved_patch_sha256s": {"type": "array", "items": {"type": "string"}},
+            "require_approval": {"type": "boolean"},
         },
         [],
         read_only=False,
@@ -294,6 +296,8 @@ class PocketTl0nWsiBridge:
             mode = str(a.get("mode") or "auto")
             allow_routed = bool(a.get("allow_routed_always_on", False))
             expected_shas = a.get("expected_model_shas")
+            approved_shas = a.get("approved_patch_sha256s")
+            require_approval = bool(a.get("require_approval", False))
             loaded: list[dict[str, Any]] = []
             for spec in a.get("load") or []:
                 loaded.append(
@@ -304,6 +308,8 @@ class PocketTl0nWsiBridge:
                         activate=False,
                         allow_routed_always_on=allow_routed,
                         expected_model_shas=expected_shas,
+                        approved_patch_sha256s=approved_shas,
+                        require_approval=require_approval,
                     )
                 )
             act_res = None

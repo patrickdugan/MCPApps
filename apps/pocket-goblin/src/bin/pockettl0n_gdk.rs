@@ -31,7 +31,8 @@ use async_trait::async_trait;
 use goblin_gdk::mcp::McpClient;
 use goblin_gdk::wsi::{
     build_weight_space_evidence_packet, ensure_allowed_endpoint, inspect_artifact,
-    is_loopback_endpoint, verify_manifest_model_shas, CdnMode, WsiCdnClient, WsiHotswapClient,
+    is_loopback_endpoint, normalize_sha256_hex, verify_manifest_approved,
+    verify_manifest_model_shas, CdnMode, WsiCdnClient, WsiHotswapClient,
 };
 use goose_agent::inference::{InferenceEffect, InferenceRunner};
 use goose_agent::machine::{EffectHandler, MachineSession, SessionLoader, StateMachine, Step};
@@ -420,6 +421,7 @@ const USAGE: &str = "usage: pockettl0n-gdk --db CORPUS.db (--task TEXT | --task-
 [--output-reserve N] [--reasoning-reserve N] [--safety-margin N] [--max-expansions N] \
 [--repo FILTER] [--python PY] [--cwd DIR] [--no-context] [--skip-preflight] [--timeout-secs N] \
 [--wsi-inspect PATH]... [--wsi-hotswap-url URL] [--wsi-patch [NAME=]PATH]... [--wsi-activate NAME]... \
+[--wsi-approved-patch SHA256]... \
 [--wsi-mode auto|always_on|off] [--wsi-allow-routed-always-on] [--wsi-persist-patches] \
 [--wsi-cdn-url URL] [--wsi-cdn-mode api|static] [--wsi-cdn-kind memory|patch|all] [--wsi-cdn-top-k N] \
 [--wsi-cdn-cache-dir DIR] [--wsi-cdn-query TEXT] [--wsi-cdn-auto-activate] [--wsi-model-sha SHA256]... \
@@ -511,6 +513,7 @@ struct Args {
     wsi_hotswap_url: Option<String>,
     wsi_patches: Vec<(String, String)>,
     wsi_activate: Vec<String>,
+    wsi_approved_patches: Vec<String>,
     wsi_mode: String,
     wsi_allow_routed_always_on: bool,
     wsi_persist_patches: bool,
@@ -591,6 +594,7 @@ impl Default for Args {
             wsi_hotswap_url: None,
             wsi_patches: Vec::new(),
             wsi_activate: Vec::new(),
+            wsi_approved_patches: Vec::new(),
             wsi_mode: "auto".into(),
             wsi_allow_routed_always_on: false,
             wsi_persist_patches: false,
@@ -663,6 +667,9 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--wsi-hotswap-url" => args.wsi_hotswap_url = Some(value()?),
             "--wsi-patch" => args.wsi_patches.push(parse_patch_spec(&value()?)?),
             "--wsi-activate" => args.wsi_activate.push(value()?),
+            "--wsi-approved-patch" => {
+                args.wsi_approved_patches.push(normalize_sha256_hex(&value()?)?);
+            }
             "--wsi-mode" => {
                 let m = value()?;
                 if !matches!(m.as_str(), "auto" | "always_on" | "off") {
@@ -726,6 +733,12 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
     if args.wsi_audit_patches && args.wsi_model_dir.is_none() {
         bail!("--wsi-audit-patches requires --wsi-model-dir DIR");
     }
+    if args.wsi_cdn_auto_activate && args.wsi_approved_patches.is_empty() {
+        bail!(
+            "refusing --wsi-cdn-auto-activate without an explicit --wsi-approved-patch <SHA256> allowlist: \
+             a matching CDN hash verifies bytes, not publisher trust"
+        );
+    }
     // Standalone offline inspect mode: `--wsi-inspect PATH` without `--task`
     let inspect_only = !args.wsi_inspect.is_empty() && args.task.is_empty();
     if !inspect_only && (args.task.is_empty() || (!args.no_context && args.db.is_empty())) {
@@ -745,6 +758,7 @@ async fn run_gdk_inference(
     wsi_evidence: &str,
     user_task: &str,
     provider: &Arc<OpenAiCompatibleProvider>,
+    cancel: CancellationToken,
 ) -> Result<(String, Vec<ProviderUsage>)> {
     let max_out = (args.output_reserve + args.reasoning_reserve) as i32;
     let model = ModelConfig::new(&args.model)
@@ -761,7 +775,7 @@ async fn run_gdk_inference(
             })),
             Step::Inference(Arc::new(InferenceRunner::new(provider.clone(), model))),
         ],
-        CancellationToken::new(),
+        cancel.clone(),
     );
     let runtime = ResearchRuntime {
         session: Mutex::new(ResearchSession {
@@ -771,12 +785,99 @@ async fn run_gdk_inference(
         usage: Mutex::new(Vec::new()),
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let emit = Emitter::new(tx, CancellationToken::new());
+    let emit = Emitter::new(tx, cancel);
     tokio::spawn(async move { while rx.recv().await.is_some() {} });
     let session = machine.run(&runtime, &args.session_id, &emit).await?;
     let answer = session.conversation.last().map(|m| m.as_concat_text()).unwrap_or_default();
     let usage = runtime.usage.into_inner().unwrap();
     Ok((answer, usage))
+}
+
+struct InterruptListener {
+    #[cfg(windows)]
+    ctrl_c: Option<tokio::signal::windows::CtrlC>,
+    #[cfg(windows)]
+    ctrl_break: Option<tokio::signal::windows::CtrlBreak>,
+    #[cfg(unix)]
+    sigint: Option<tokio::signal::unix::Signal>,
+    #[cfg(unix)]
+    sigterm: Option<tokio::signal::unix::Signal>,
+}
+
+impl InterruptListener {
+    /// Register OS interrupt handlers BEFORE mutating any WSI hot-swap state so a signal
+    /// arriving immediately after patch activation is always caught rather than killing the
+    /// process before cleanup can restore the original patch stack.
+    fn install() -> Self {
+        #[cfg(windows)]
+        {
+            Self {
+                ctrl_c: tokio::signal::windows::ctrl_c().ok(),
+                ctrl_break: tokio::signal::windows::ctrl_break().ok(),
+            }
+        }
+        #[cfg(unix)]
+        {
+            Self {
+                sigint: tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt()).ok(),
+                sigterm: tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok(),
+            }
+        }
+        #[cfg(not(any(windows, unix)))]
+        {
+            Self {}
+        }
+    }
+
+    async fn wait(&mut self) -> &'static str {
+        #[cfg(windows)]
+        {
+            let c_fut = async {
+                if let Some(ref mut c) = self.ctrl_c {
+                    let _ = c.recv().await;
+                } else {
+                    let _ = tokio::signal::ctrl_c().await;
+                }
+            };
+            let b_fut = async {
+                if let Some(ref mut b) = self.ctrl_break {
+                    let _ = b.recv().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                _ = c_fut => "ctrl_c",
+                _ = b_fut => "ctrl_break",
+            }
+        }
+        #[cfg(unix)]
+        {
+            let i_fut = async {
+                if let Some(ref mut s) = self.sigint {
+                    let _ = s.recv().await;
+                } else {
+                    let _ = tokio::signal::ctrl_c().await;
+                }
+            };
+            let t_fut = async {
+                if let Some(ref mut s) = self.sigterm {
+                    let _ = s.recv().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            };
+            tokio::select! {
+                _ = i_fut => "sigint",
+                _ = t_fut => "sigterm",
+            }
+        }
+        #[cfg(not(any(windows, unix)))]
+        {
+            let _ = tokio::signal::ctrl_c().await;
+            "ctrl_c"
+        }
+    }
 }
 
 // ---- WSI Interop Session Orchestrator ----
@@ -793,6 +894,8 @@ struct WsiSessionState {
     hotswap_mutated: bool,
     hotswap_summary: Option<Value>,
     persist_patches: bool,
+    approved_patch_allowlist: Vec<String>,
+    cdn_auto_activate: bool,
 }
 
 impl WsiSessionState {
@@ -809,6 +912,8 @@ impl WsiSessionState {
             hotswap_mutated: false,
             hotswap_summary: None,
             persist_patches: false,
+            approved_patch_allowlist: Vec::new(),
+            cdn_auto_activate: false,
         }
     }
 
@@ -853,6 +958,8 @@ impl WsiSessionState {
         json!({
             "inspected_artifacts": self.inspected_artifacts,
             "cdn": self.cdn_report,
+            "cdn_auto_activate": self.cdn_auto_activate,
+            "approved_patch_allowlist": self.approved_patch_allowlist,
             "hotswap": hs,
             "mcp_tools": self.mcp_tool_results,
             "patch_audits": self.patch_audits,
@@ -874,6 +981,8 @@ async fn spawn_wsi_mcp(args: &Args) -> Result<McpClient> {
 async fn prepare_wsi_interop(args: &Args) -> Result<WsiSessionState> {
     let mut state = WsiSessionState::empty();
     state.persist_patches = args.wsi_persist_patches;
+    state.approved_patch_allowlist = args.wsi_approved_patches.clone();
+    state.cdn_auto_activate = args.wsi_cdn_auto_activate;
     if !args.wsi_enabled() {
         return Ok(state);
     }
@@ -912,6 +1021,7 @@ async fn prepare_wsi_interop(args: &Args) -> Result<WsiSessionState> {
         if args.wsi_cdn_auto_activate {
             for (nm, pth) in &report.local_patch_paths {
                 let manifest = inspect_artifact(pth)?;
+                verify_manifest_approved(&manifest, &args.wsi_approved_patches, true)?;
                 staged_patches.push((nm.clone(), pth.to_string_lossy().into_owned(), manifest));
             }
         }
@@ -920,13 +1030,14 @@ async fn prepare_wsi_interop(args: &Args) -> Result<WsiSessionState> {
         state.cdn_report = Some(rep_json);
     }
 
-    // 3. Explicit `--wsi-patch` local verification & routed-patch guard
+    // 3. Explicit `--wsi-patch` local verification, trust allowlist & routed-patch guard
     for (nm, pth) in &args.wsi_patches {
         let manifest = inspect_artifact(Path::new(pth))?;
         if manifest.get("kind").and_then(Value::as_str) != Some("moipatch") {
             bail!("--wsi-patch '{pth}' is not a .moipatch file (got {:?})", manifest.get("kind"));
         }
         verify_manifest_model_shas(&manifest, &args.wsi_model_shas)?;
+        verify_manifest_approved(&manifest, &args.wsi_approved_patches, false)?;
         staged_patches.push((nm.clone(), pth.clone(), manifest));
     }
 
@@ -1102,9 +1213,40 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
+    // Install OS interrupt handlers BEFORE mutating any WSI hot-swap patch stack!
+    let mut interrupt_listener = InterruptListener::install();
     let mut wsi_state = prepare_wsi_interop(&args).await?;
-    let run_res = run_pockettl0n_session(&args, &wsi_state, total_started).await;
+    let cancel = CancellationToken::new();
+    let interrupted_signal: Option<&'static str>;
+    let run_res: Result<Value>;
+    {
+        let session_fut = run_pockettl0n_session(&args, &wsi_state, total_started, cancel.clone());
+        tokio::pin!(session_fut);
+        tokio::select! {
+            res = &mut session_fut => {
+                interrupted_signal = None;
+                run_res = res;
+            }
+            sig = interrupt_listener.wait() => {
+                cancel.cancel();
+                interrupted_signal = Some(sig);
+                run_res = Err(anyhow!("interrupted by {sig}"));
+            }
+        }
+    }
     let restore_status = wsi_state.restore_hotswap_if_needed();
+
+    if let Some(sig) = interrupted_signal {
+        let interrupt_receipt = json!({
+            "app": "pockettl0n-gdk",
+            "interrupted": true,
+            "signal": sig,
+            "restore_on_exit": restore_status,
+            "total_seconds": total_started.elapsed().as_secs_f64(),
+        });
+        eprintln!("{}", serde_json::to_string(&interrupt_receipt)?);
+        std::process::exit(130);
+    }
 
     match run_res {
         Ok(mut receipt) => {
@@ -1116,7 +1258,19 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&receipt)?);
             Ok(())
         }
-        Err(err) => Err(err),
+        Err(err) => {
+            if restore_status.get("attempted").and_then(Value::as_bool) == Some(true) {
+                eprintln!(
+                    "{}",
+                    serde_json::to_string(&json!({
+                        "app": "pockettl0n-gdk",
+                        "interrupted": false,
+                        "error_restore_on_exit": restore_status,
+                    }))?
+                );
+            }
+            Err(err)
+        }
     }
 }
 
@@ -1124,6 +1278,7 @@ async fn run_pockettl0n_session(
     args: &Args,
     wsi_state: &WsiSessionState,
     total_started: Instant,
+    cancel: CancellationToken,
 ) -> Result<Value> {
     let api = ApiClient::with_timeout_and_tls(
         args.base_url.clone(),
@@ -1174,6 +1329,7 @@ async fn run_pockettl0n_session(
             &wsi_state.evidence_packet,
             &args.task,
             &provider,
+            cancel.clone(),
         )
         .await?;
         let in_toks: i64 = usage.iter().filter_map(|u| u.usage.input_tokens).sum();
@@ -1307,6 +1463,7 @@ async fn run_pockettl0n_session(
             &wsi_state.evidence_packet,
             &args.task,
             &provider,
+            cancel.clone(),
         )
         .await?;
         let inf_secs = inf_start.elapsed().as_secs_f64();
@@ -1632,6 +1789,7 @@ mod tests {
         assert!(insp.wsi_enabled());
 
         // Windows drive paths in --wsi-patch NAME=PATH parse cleanly
+        let approved = "a".repeat(64);
         let full_wsi = parse_args(
             [
                 "--no-context",
@@ -1639,6 +1797,7 @@ mod tests {
                 "--base-url", "http://127.0.0.1:8000/v1/",
                 "--wsi-patch", r"sfw=C:\patches\abliterated_sfw.moipatch",
                 "--wsi-patch", "patches/loop_fix.moipatch",
+                "--wsi-approved-patch", &approved,
                 "--wsi-mode", "auto",
                 "--wsi-cdn-url", "http://127.0.0.1:8080",
                 "--wsi-cdn-mode", "static",
@@ -1653,6 +1812,18 @@ mod tests {
             .map(|s| s.to_string()),
         )
         .unwrap();
+        assert_eq!(full_wsi.wsi_approved_patches, vec![approved]);
+
+        // --wsi-cdn-auto-activate without --wsi-approved-patch must fail closed
+        assert!(parse_args(
+            [
+                "--no-context", "--task", "q",
+                "--wsi-cdn-url", "http://127.0.0.1:8080",
+                "--wsi-cdn-auto-activate",
+            ]
+            .iter()
+            .map(|s| s.to_string()),
+        ).is_err());
         assert_eq!(
             full_wsi.wsi_patches,
             vec![

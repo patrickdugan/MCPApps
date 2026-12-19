@@ -24,7 +24,13 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from .artifacts import inspect_artifact, sha256_bytes, sha256_file, verify_artifact_model_shas
+from .artifacts import (
+    inspect_artifact,
+    sha256_bytes,
+    sha256_file,
+    verify_artifact_approved,
+    verify_artifact_model_shas,
+)
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
@@ -114,6 +120,8 @@ class WsiHotswapClient:
         activate: bool = False,
         allow_routed_always_on: bool = False,
         expected_model_shas: list[str] | set[str] | str | None = None,
+        approved_patch_sha256s: list[str] | set[str] | str | None = None,
+        require_approval: bool = False,
     ) -> dict[str, Any]:
         if mode not in ("auto", "always_on", "off"):
             raise ValueError(f"Unsupported WSI mode {mode!r}; expected 'auto', 'always_on', or 'off'")
@@ -122,6 +130,7 @@ class WsiHotswapClient:
         if manifest.get("kind") != "moipatch":
             raise ValueError(f"Expected .moipatch file, got kind={manifest.get('kind')!r} at {p}")
         verify_artifact_model_shas(manifest, expected_model_shas)
+        verify_artifact_approved(manifest, approved_patch_sha256s, require_approval=require_approval)
         if manifest.get("has_router") and mode == "always_on" and not allow_routed_always_on:
             raise ValueError(
                 f"Refusing to force routed .moipatch {name!r} into mode='always_on' "
