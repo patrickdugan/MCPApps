@@ -189,12 +189,12 @@ impl MemoryItem {
         if text.is_empty() {
             bail!("empty memory item text");
         }
+        let session_id = value.get("session_id").and_then(Value::as_str).unwrap_or("default").to_owned();
         let id = value
             .get("id")
             .and_then(Value::as_str)
             .map(str::to_owned)
-            .unwrap_or_else(|| item_fingerprint(bucket, &text));
-        let session_id = value.get("session_id").and_then(Value::as_str).unwrap_or("default").to_owned();
+            .unwrap_or_else(|| item_fingerprint_for_session(&session_id, bucket, &text));
         let repo_path = value.get("repo_path").and_then(Value::as_str).unwrap_or("").to_owned();
         let first_seen_turn = value.get("first_seen_turn").and_then(Value::as_u64).unwrap_or(0);
         let last_seen_turn = value.get("last_seen_turn").and_then(Value::as_u64).unwrap_or(first_seen_turn);
@@ -245,9 +245,19 @@ pub fn estimate_tokens(text: &str) -> u64 {
     }
 }
 
-/// Stable 64-bit FNV-1a fingerprint so identical statements deduplicate deterministically.
-pub fn item_fingerprint(bucket: MemoryBucket, text: &str) -> String {
+/// Stable 64-bit FNV-1a fingerprint scoped to `(session_id, bucket, normalized_text)` so
+/// identical statements deduplicate idempotently within one session without collapsing across
+/// distinct sessions sharing the same memory store.
+pub fn item_fingerprint_for_session(session_id: &str, bucket: MemoryBucket, text: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    if !session_id.trim().is_empty() {
+        for byte in session_id.trim().bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        hash ^= 0xffu64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
     for byte in bucket.as_str().bytes() {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
@@ -269,6 +279,11 @@ pub fn item_fingerprint(bucket: MemoryBucket, text: &str) -> String {
         }
     }
     format!("mem_{}_{:016x}", bucket.as_str(), hash)
+}
+
+/// Stable 64-bit FNV-1a content fingerprint (session-unscoped helper).
+pub fn item_fingerprint(bucket: MemoryBucket, text: &str) -> String {
+    item_fingerprint_for_session("", bucket, text)
 }
 
 /// Extract code references (file paths, `path::symbol`, backticked identifiers, CLI flags, PR/issue refs).
@@ -706,7 +721,7 @@ pub fn extract_and_sort(
             for stmt in split_statements(&msg.text) {
                 let refs = extract_refs(&stmt);
                 if let Some((bucket, salience, tags)) = classify_statement(&stmt, &msg.role, &refs) {
-                    let id = item_fingerprint(bucket, &stmt);
+                    let id = item_fingerprint_for_session(session_id, bucket, &stmt);
                     let tokens = estimate_tokens(&stmt);
                     by_id
                         .entry(id.clone())
@@ -745,7 +760,7 @@ pub fn extract_and_sort(
         if turn_items == 0 && !turn_snippet.trim().is_empty() {
             let bucket = MemoryBucket::Episodes;
             let refs = extract_refs(&turn_snippet);
-            let id = item_fingerprint(bucket, &turn_snippet);
+            let id = item_fingerprint_for_session(session_id, bucket, &turn_snippet);
             let tokens = estimate_tokens(&turn_snippet);
             by_id.entry(id.clone()).or_insert_with(|| MemoryItem {
                 id,
@@ -1002,7 +1017,7 @@ impl MemoryStore {
             compacted_tokens += item.tokens;
             *counts_by_bucket.entry(item.bucket.as_str().to_owned()).or_insert(0) += 1;
             let list = self.buckets.entry(item.bucket).or_default();
-            if let Some(existing) = list.iter_mut().find(|e| e.id == item.id) {
+            if let Some(existing) = list.iter_mut().find(|e| e.id == item.id && e.session_id == item.session_id) {
                 existing.last_seen_turn = existing.last_seen_turn.max(item.last_seen_turn);
                 existing.first_seen_turn = existing.first_seen_turn.min(item.first_seen_turn);
                 for t in &item.source_turns {
@@ -3141,6 +3156,70 @@ mod tests {
         assert!(!d2["recovery_packet"].as_str().unwrap().contains("SECRET_FUTURE_TURN3_TOKEN"));
         assert!(d2["recovery_reprompt"].as_str().unwrap().contains("Pocket Goblin Recovery Reprompt"));
         assert!(d3["recovery_packet"].as_str().unwrap().contains("SECRET_FUTURE_TURN3_TOKEN"));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn shared_store_isolates_identical_sessions_while_keeping_same_session_idempotent() {
+        let path = temp_store("shared_session_isolation");
+        let identical_turns = vec![ContextTurn {
+            turn_index: 1,
+            messages: vec![ContextMessage {
+                role: "user".into(),
+                text: "Constraint: Keep DataOgre v3 as default. TODO: Complete read-only audit of src/db/schema.py."
+                    .into(),
+            }],
+        }];
+
+        let mut store = MemoryStore::load_or_new(&path).unwrap();
+
+        // Session A ingests the prompt/task into the shared store.
+        let a1 = store
+            .ingest_turns("goose-sess-a", "/repo/proj", &identical_turns, None)
+            .unwrap();
+        assert!(a1.stored_items >= 2);
+        assert_eq!(a1.deduplicated_items, 0);
+
+        // Session B ingests byte-identical text into the SAME shared store:
+        // must NOT collapse into Session A's records or drop Session B's open task.
+        let b1 = store
+            .ingest_turns("goose-sess-b", "/repo/proj", &identical_turns, None)
+            .unwrap();
+        assert_eq!(b1.stored_items, a1.stored_items);
+        assert_eq!(b1.deduplicated_items, 0);
+        assert_eq!(b1.total_store_items, a1.stored_items * 2);
+
+        // Both sessions must independently retain their own open tasks and detect premature_permission_ask.
+        for sid in ["goose-sess-a", "goose-sess-b"] {
+            let q = store.query("read-only audit schema.py", None, Some(sid), 512);
+            let tasks = q["counts_by_bucket"]["tasks"].as_u64().unwrap_or(0);
+            assert!(tasks >= 1, "session {sid} dropped its open task in shared store");
+            let diag = detect_block_stall(
+                "Want me to just proceed with the read-only audit of src/db/schema.py now?",
+                &identical_turns,
+                tasks > 0,
+            );
+            assert!(diag.stalled && diag.kind == BlockStallKind::PrematurePermissionAsk);
+        }
+
+        // Replaying the exact same turn in Session A must remain idempotent (0 new items, all deduplicated).
+        let a2 = store
+            .ingest_turns("goose-sess-a", "/repo/proj", &identical_turns, None)
+            .unwrap();
+        assert_eq!(a2.stored_items, 0);
+        assert_eq!(a2.deduplicated_items, a1.stored_items);
+        assert_eq!(a2.total_store_items, a1.stored_items * 2);
+
+        // Distinct sessions have distinct fingerprints for identical text; same session matches.
+        assert_ne!(
+            item_fingerprint_for_session("goose-sess-a", MemoryBucket::Tasks, "TODO: audit"),
+            item_fingerprint_for_session("goose-sess-b", MemoryBucket::Tasks, "TODO: audit"),
+        );
+        assert_eq!(
+            item_fingerprint_for_session("goose-sess-a", MemoryBucket::Tasks, "TODO: audit"),
+            item_fingerprint_for_session("goose-sess-a", MemoryBucket::Tasks, "TODO: audit"),
+        );
+
         std::fs::remove_file(&path).unwrap();
     }
 }

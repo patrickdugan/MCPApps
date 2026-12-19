@@ -137,6 +137,32 @@ def test_memory_mcp_server(binary: str, tmp: Path) -> dict[str, bool]:
             "tools/call",
             {"name": "compact_recent_context", "arguments": {"session_id": "direct", "repo_path": "/repo", "turns": turns}},
         )
+        # Distinct session ingesting byte-identical turns into the SAME shared store must stay isolated
+        # and retain its own open tasks without collapsing into session "direct".
+        other_sess, _ = mcp.request(
+            "tools/call",
+            {"name": "compact_recent_context", "arguments": {"session_id": "direct-peer", "repo_path": "/repo", "turns": turns}},
+        )
+        other_queried, _ = mcp.request(
+            "tools/call",
+            {
+                "name": "query_compacted_context",
+                "arguments": {"query": "compaction smoke coverage", "session_id": "direct-peer", "budget_tokens": 512},
+            },
+        )
+        other_reprompt, _ = mcp.request(
+            "tools/call",
+            {
+                "name": "build_recovery_reprompt",
+                "arguments": {
+                    "session_id": "direct-peer",
+                    "goal": "Finish compaction smoke coverage",
+                    "last_assistant_text": "Want me to just proceed with adding end-to-end compaction smoke coverage now?",
+                    "recent_turns": turns,
+                    "budget_tokens": 512,
+                },
+            },
+        )
         queried, _ = mcp.request(
             "tools/call",
             {
@@ -153,6 +179,9 @@ def test_memory_mcp_server(binary: str, tmp: Path) -> dict[str, bool]:
 
     c1 = first["result"]["structuredContent"]
     c2 = second["result"]["structuredContent"]
+    c_peer = other_sess["result"]["structuredContent"]
+    q_peer = other_queried["result"]["structuredContent"]
+    rep_peer = other_reprompt["result"]["structuredContent"]
     q = queried["result"]["structuredContent"]
     st = status["result"]["structuredContent"]
     return {
@@ -169,8 +198,15 @@ def test_memory_mcp_server(binary: str, tmp: Path) -> dict[str, bool]:
             and c1["counts_by_bucket"]["tasks"] >= 1
         ),
         "mcp_deduplicated_on_repeat": c2["stored_items"] == 0 and c2["deduplicated_items"] == c1["stored_items"],
+        "mcp_shared_store_isolates_identical_sessions": (
+            c_peer["stored_items"] == c1["stored_items"]
+            and c_peer["deduplicated_items"] == 0
+            and q_peer["counts_by_bucket"]["tasks"] >= 1
+            and rep_peer["diagnosis"]["stalled"] is True
+            and rep_peer["diagnosis"]["kind"] == "premature_permission_ask"
+        ),
         "mcp_query_recalled_decision": "typed MCP buckets" in q["packet"] and q["packet_tokens"] <= 512,
-        "mcp_status_matches_store": st["total_items"] == c1["total_store_items"] and store.exists(),
+        "mcp_status_matches_store": st["total_items"] == c1["stored_items"] and store.exists(),
     }
 
 
