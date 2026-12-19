@@ -1135,6 +1135,19 @@ impl MemoryStore {
         selector: RecallSelector,
         loops: usize,
     ) -> Value {
+        self.query_with_options(query, buckets, session_id, budget_tokens, selector, loops, false)
+    }
+
+    pub fn query_with_options(
+        &self,
+        query: &str,
+        buckets: Option<&[MemoryBucket]>,
+        session_id: Option<&str>,
+        budget_tokens: u64,
+        selector: RecallSelector,
+        loops: usize,
+        exclude_stale_status: bool,
+    ) -> Value {
         let started = Instant::now();
         let allowed: HashSet<MemoryBucket> = match buckets {
             Some(list) if !list.is_empty() => list.iter().copied().collect(),
@@ -1142,6 +1155,7 @@ impl MemoryStore {
         };
         let terms = tokenize_query(query);
         let mut candidates: Vec<&MemoryItem> = Vec::new();
+        let mut filtered_stale_ids: Vec<String> = Vec::new();
         for b in MemoryBucket::ALL {
             if !allowed.contains(&b) {
                 continue;
@@ -1153,6 +1167,10 @@ impl MemoryStore {
                             continue;
                         }
                     }
+                    if exclude_stale_status && has_explicit_stale_status(&item.text) {
+                        filtered_stale_ids.push(item.id.clone());
+                        continue;
+                    }
                     candidates.push(item);
                 }
             }
@@ -1163,7 +1181,7 @@ impl MemoryStore {
             RecallSelector::Looped => loops.clamp(1, 8),
         };
 
-        let mut suppressed_ids: Vec<String> = Vec::new();
+        let mut suppressed_ids: Vec<String> = filtered_stale_ids;
         let mut bridged_ids: Vec<String> = Vec::new();
 
         let scored: Vec<(i64, &MemoryItem)> = match selector {
@@ -1188,7 +1206,7 @@ impl MemoryStore {
             }
             RecallSelector::Looped => {
                 let (list, sup, bridged) = looped_select(&candidates, &terms, effective_loops);
-                suppressed_ids = sup;
+                suppressed_ids.extend(sup);
                 bridged_ids = bridged;
                 list
             }
@@ -1250,6 +1268,7 @@ impl MemoryStore {
             "items": returned_items,
             "selector": selector.as_str(),
             "selector_loops": effective_loops,
+            "exclude_stale_status": exclude_stale_status,
             "selector_ms": selector_ms,
             "suppressed_count": suppressed_ids.len(),
             "suppressed_ids": suppressed_ids,
@@ -1259,6 +1278,14 @@ impl MemoryStore {
             "store_path": self.path.display().to_string(),
         })
     }
+}
+
+/// Opt-in retrieval hygiene filter (Stage 3A accepted lever): excludes items explicitly tagged with
+/// superseded, revoked, or completed status markers before budget packing.
+fn has_explicit_stale_status(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    const MARKERS: [&str; 3] = ["(status=superseded)", "(status=revoked)", "(status=completed)"];
+    MARKERS.iter().any(|m| lower.contains(m))
 }
 
 /// Format one memory bullet concisely, only appending `[refs: ...]` for refs not already in `text`.
@@ -1794,7 +1821,8 @@ pub fn memory_mcp_tools() -> Value {
                     "session_id": {"type": "string"},
                     "budget_tokens": {"type": "integer", "minimum": 32, "maximum": 32768},
                     "selector": {"type": "string", "enum": ["typed", "looped"]},
-                    "loops": {"type": "integer", "minimum": 1, "maximum": 8}
+                    "loops": {"type": "integer", "minimum": 1, "maximum": 8},
+                    "exclude_stale_status": {"type": "boolean"}
                 },
                 "additionalProperties": false
             }
@@ -1857,6 +1885,10 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
                 None => RecallSelector::Typed,
             };
             let loops = arguments.get("loops").and_then(Value::as_u64).unwrap_or(3) as usize;
+            let exclude_stale_status = arguments
+                .get("exclude_stale_status")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let buckets = match arguments.get("buckets").and_then(Value::as_array) {
                 Some(arr) => {
                     let mut parsed = Vec::new();
@@ -1869,7 +1901,15 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
                 None => None,
             };
             let store = MemoryStore::load_or_new(store_path)?;
-            Ok(store.query_with_selector(query, buckets.as_deref(), session_id, budget_tokens, selector, loops))
+            Ok(store.query_with_options(
+                query,
+                buckets.as_deref(),
+                session_id,
+                budget_tokens,
+                selector,
+                loops,
+                exclude_stale_status,
+            ))
         }
         "compacted_memory_status" => {
             let session_id = arguments.get("session_id").and_then(Value::as_str);
@@ -2174,6 +2214,49 @@ mod tests {
         assert!(looped_pkt.contains("Emit final migration audit JSON"));
         // Typed selector has 0 suppressions (single-pass baseline):
         assert_eq!(typed["suppressed_count"], 0);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn opt_in_exclude_stale_status_filters_superseded_and_revoked_without_changing_default() {
+        let path = temp_store("stale-status-filter");
+        let turns = vec![ContextTurn {
+            turn_index: 1,
+            messages: vec![ContextMessage {
+                role: "user".into(),
+                text: concat!(
+                    "Constraint: [r1] (status=superseded) Legacy threshold was 22 bps.\n",
+                    "Constraint: [r2] (status=revoked) Revoked draft endpoint /v1/old.\n",
+                    "Ref: [r3] (status=active) Canonical threshold is 84 bps at /v2/live."
+                )
+                .into(),
+            }],
+        }];
+        let mut store = MemoryStore::load_or_new(&path).unwrap();
+        store.ingest_turns("s-hygiene", "/repo", &turns, None).unwrap();
+
+        // Default preserves all records (no default switch):
+        let default_res = store.query("canonical threshold", None, Some("s-hygiene"), 512);
+        assert_eq!(default_res["exclude_stale_status"], false);
+        assert_eq!(default_res["suppressed_count"], 0);
+        assert!(default_res["packet"].as_str().unwrap().contains("status=superseded"));
+
+        // Opt-in exclude_stale_status drops explicit stale/revoked/completed markers:
+        let filtered_res = store.query_with_options(
+            "canonical threshold",
+            None,
+            Some("s-hygiene"),
+            512,
+            RecallSelector::Typed,
+            1,
+            true,
+        );
+        let pkt = filtered_res["packet"].as_str().unwrap();
+        assert_eq!(filtered_res["exclude_stale_status"], true);
+        assert_eq!(filtered_res["suppressed_count"], 2);
+        assert!(pkt.contains("status=active"));
+        assert!(!pkt.contains("status=superseded"));
+        assert!(!pkt.contains("status=revoked"));
         std::fs::remove_file(&path).unwrap();
     }
 }

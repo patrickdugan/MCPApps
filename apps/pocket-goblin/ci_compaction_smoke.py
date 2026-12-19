@@ -340,6 +340,88 @@ def test_acp_overflow_and_explicit_compact(binary: str, tmp: Path, port: int) ->
     }
 
 
+def test_acp_restart_isolation(binary: str, tmp: Path, port: int) -> dict[str, bool]:
+    """Verify a fresh restarted ACP process/session NEVER inherits another session's MCP records."""
+    store = tmp / "restart_isolation.json"
+    sentinel = "RESTART_ISOLATION_SENTINEL_ALPHA_991"
+
+    # Process 1: Session A stores sentinel in shared memory store via explicit session/compact, then exits.
+    acp1 = JsonRpcProc(
+        [
+            binary,
+            "--acp",
+            "--no-packet",
+            "--agent-name",
+            "goblin-restart-a",
+            "--history-turns",
+            "4",
+            "--memory-store",
+            str(store),
+            "--base-url",
+            f"http://127.0.0.1:{port}/v1/",
+            "--model",
+            "scripted",
+        ]
+    )
+    try:
+        acp1.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+        c1, _ = acp1.request("session/new", {"cwd": str(tmp.resolve()), "mcpServers": []})
+        sid_a = c1["result"]["sessionId"]
+        acp1.request(
+            "session/prompt",
+            {
+                "sessionId": sid_a,
+                "prompt": [{"type": "text", "text": f"Decision: Pin private sentinel {sentinel} for session A only."}],
+            },
+        )
+        comp, _ = acp1.request("session/compact", {"sessionId": sid_a, "keepRecent": 0})
+        acp1.request("session/close", {"sessionId": sid_a})
+    finally:
+        acp1.close()
+
+    # Process 2 (fresh restart pointing at the exact same memory store): Session B must NOT see Session A's sentinel.
+    acp2 = JsonRpcProc(
+        [
+            binary,
+            "--acp",
+            "--no-packet",
+            "--agent-name",
+            "goblin-restart-b",
+            "--history-turns",
+            "4",
+            "--memory-store",
+            str(store),
+            "--base-url",
+            f"http://127.0.0.1:{port}/v1/",
+            "--model",
+            "scripted",
+        ]
+    )
+    try:
+        acp2.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+        c2, _ = acp2.request("session/new", {"cwd": str(tmp.resolve()), "mcpServers": []})
+        sid_b = c2["result"]["sessionId"]
+        req_idx = len(REQUESTS)
+        r2, _ = acp2.request(
+            "session/prompt",
+            {
+                "sessionId": sid_b,
+                "prompt": [{"type": "text", "text": f"What do you know about {sentinel}?"}],
+            },
+        )
+        provider_payload = json.dumps(REQUESTS[req_idx])
+        acp2.request("session/close", {"sessionId": sid_b})
+    finally:
+        acp2.close()
+
+    mem_stats_b = r2["result"]["_meta"]["pocketGoblin"].get("memory_stats", {})
+    return {
+        "restart_session_a_persisted_sentinel": comp["result"]["compacted"] is True and store.exists(),
+        "restart_session_b_isolated_zero_items": mem_stats_b.get("items_returned") == 0,
+        "restart_session_b_no_sentinel_in_memory_part": "Compacted MCP Memory" not in provider_payload,
+    }
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         raise SystemExit("usage: python ci_compaction_smoke.py PATH/TO/goblin-gdk")
@@ -354,6 +436,7 @@ def main() -> int:
             checks.update(test_memory_mcp_server(binary, tmp))
             checks.update(test_cli_compact_context(binary, tmp))
             checks.update(test_acp_overflow_and_explicit_compact(binary, tmp, port))
+            checks.update(test_acp_restart_isolation(binary, tmp, port))
     finally:
         server.shutdown()
     print(json.dumps({"checks": checks, "passed": sum(checks.values()), "total": len(checks)}, indent=2))
