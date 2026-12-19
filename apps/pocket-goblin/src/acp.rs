@@ -434,6 +434,11 @@ impl Agent {
                         self.audit(id, json!({
                             "op": "memory_query",
                             "status": "ok",
+                            "selector": stats["selector"],
+                            "selector_loops": stats["selector_loops"],
+                            "selector_ms": stats["selector_ms"],
+                            "suppressed_count": stats["suppressed_count"],
+                            "bridged_count": stats["bridged_count"],
                             "items_returned": stats["items_returned"],
                             "packet_tokens": stats["packet_tokens"],
                             "revision": stats["revision"],
@@ -529,7 +534,15 @@ impl Agent {
         if memory.is_none() {
             *memory = Some(spawn_memory_mcp(&self.args).await?);
         }
-        query_memory_via_mcp(memory.as_mut().unwrap(), query, session_id, self.args.memory_budget).await
+        query_memory_via_mcp(
+            memory.as_mut().unwrap(),
+            query,
+            session_id,
+            self.args.memory_budget,
+            &self.args.memory_selector,
+            self.args.selector_loops,
+        )
+        .await
     }
 
     fn audit(&self, session: &str, entry: Value) -> Result<(), RpcError> {

@@ -197,10 +197,14 @@ async fn query_memory_via_mcp(
     query: &str,
     session_id: Option<&str>,
     budget_tokens: u64,
+    selector: &str,
+    selector_loops: usize,
 ) -> Result<(String, Value)> {
     let mut arguments = json!({
         "query": query,
         "budget_tokens": budget_tokens,
+        "selector": selector,
+        "loops": selector_loops,
     });
     if let Some(sid) = session_id {
         if !sid.is_empty() {
@@ -308,6 +312,8 @@ struct Args {
     memory_mcp: bool,
     memory_store: Option<PathBuf>,
     memory_budget: u64,
+    memory_selector: String,
+    selector_loops: usize,
     compact_budget: Option<u64>,
     memory_mcp_cmd: Option<String>,
     memory_mcp_args: Vec<String>,
@@ -344,6 +350,8 @@ impl Default for Args {
             memory_mcp: false,
             memory_store: None,
             memory_budget: 1024,
+            memory_selector: "typed".into(),
+            selector_loops: 3,
             compact_budget: None,
             memory_mcp_cmd: None,
             memory_mcp_args: Vec::new(),
@@ -381,6 +389,14 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--memory-mcp" => args.memory_mcp = true,
             "--memory-store" => args.memory_store = Some(value()?.into()),
             "--memory-budget" => args.memory_budget = value()?.parse()?,
+            "--memory-selector" => {
+                let s = value()?;
+                if compaction::RecallSelector::from_str(&s).is_none() {
+                    bail!("--memory-selector must be 'typed' or 'looped', got {s}");
+                }
+                args.memory_selector = s;
+            }
+            "--selector-loops" => args.selector_loops = value()?.parse()?,
             "--compact-budget" => args.compact_budget = Some(value()?.parse()?),
             "--memory-mcp-cmd" => args.memory_mcp_cmd = Some(value()?),
             "--memory-mcp-arg" => args.memory_mcp_args.push(value()?),
@@ -449,8 +465,15 @@ async fn run_compact_context_cli(args: &Args) -> Result<()> {
     };
 
     let query_result = if !args.task.is_empty() {
-        let (packet, mut stats) =
-            query_memory_via_mcp(&mut memory, &args.task, Some(&args.session_id), args.memory_budget).await?;
+        let (packet, mut stats) = query_memory_via_mcp(
+            &mut memory,
+            &args.task,
+            Some(&args.session_id),
+            args.memory_budget,
+            &args.memory_selector,
+            args.selector_loops,
+        )
+        .await?;
         if let Some(obj) = stats.as_object_mut() {
             obj.insert("packet".to_owned(), Value::String(packet));
         }
@@ -498,7 +521,15 @@ async fn main() -> Result<()> {
 
     let (compacted_memory, memory_stats) = if args.memory_enabled() {
         let mut memory = spawn_memory_mcp(&args).await?;
-        query_memory_via_mcp(&mut memory, &args.task, None, args.memory_budget).await?
+        query_memory_via_mcp(
+            &mut memory,
+            &args.task,
+            None,
+            args.memory_budget,
+            &args.memory_selector,
+            args.selector_loops,
+        )
+        .await?
     } else {
         (String::new(), Value::Null)
     };

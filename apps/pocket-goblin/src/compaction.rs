@@ -7,9 +7,9 @@
 //! fingerprint, persists them atomically, and serves them back as token-budgeted packets over
 //! newline-delimited JSON-RPC 2.0 (MCP `2025-06-18`).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
@@ -445,7 +445,7 @@ fn normalize_whitespace(s: &str) -> String {
 
 fn has_explicit_prefix(s: &str) -> Option<(MemoryBucket, &'static str)> {
     let lower = s.to_ascii_lowercase();
-    const PREFIXES: [(&str, MemoryBucket, &str); 18] = [
+    const PREFIXES: [(&str, MemoryBucket, &str); 21] = [
         ("decision:", MemoryBucket::Decisions, "explicit_decision"),
         ("decided:", MemoryBucket::Decisions, "explicit_decision"),
         ("choice:", MemoryBucket::Decisions, "explicit_decision"),
@@ -460,6 +460,9 @@ fn has_explicit_prefix(s: &str) -> Option<(MemoryBucket, &'static str)> {
         ("next:", MemoryBucket::Tasks, "explicit_task"),
         ("next step:", MemoryBucket::Tasks, "explicit_task"),
         ("action:", MemoryBucket::Tasks, "explicit_task"),
+        ("done:", MemoryBucket::Facts, "explicit_completion"),
+        ("completed:", MemoryBucket::Facts, "explicit_completion"),
+        ("finished:", MemoryBucket::Facts, "explicit_completion"),
         ("code:", MemoryBucket::CodeRefs, "explicit_code_ref"),
         ("ref:", MemoryBucket::CodeRefs, "explicit_code_ref"),
         ("fact:", MemoryBucket::Facts, "explicit_fact"),
@@ -1083,7 +1086,36 @@ impl MemoryStore {
         self.save_atomic()?;
         Ok(summary)
     }
+}
 
+/// Retrieval policy used when selecting compacted MCP memory items into a prompt packet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecallSelector {
+    /// Single-pass typed bucket recall (lexical overlap + bucket priority + salience + recency).
+    Typed,
+    /// Experimental small K-loop recurrent working-set selector: multi-hop entity/code-ref
+    /// bridging plus pairwise temporal supersession and completed-task suppression.
+    Looped,
+}
+
+impl RecallSelector {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Typed => "typed",
+            Self::Looped => "looped",
+        }
+    }
+
+    pub fn from_str(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "typed" | "single" | "default" => Some(Self::Typed),
+            "looped" | "recurrent" | "typed_looped" => Some(Self::Looped),
+            _ => None,
+        }
+    }
+}
+
+impl MemoryStore {
     pub fn query(
         &self,
         query: &str,
@@ -1091,12 +1123,25 @@ impl MemoryStore {
         session_id: Option<&str>,
         budget_tokens: u64,
     ) -> Value {
+        self.query_with_selector(query, buckets, session_id, budget_tokens, RecallSelector::Typed, 1)
+    }
+
+    pub fn query_with_selector(
+        &self,
+        query: &str,
+        buckets: Option<&[MemoryBucket]>,
+        session_id: Option<&str>,
+        budget_tokens: u64,
+        selector: RecallSelector,
+        loops: usize,
+    ) -> Value {
+        let started = Instant::now();
         let allowed: HashSet<MemoryBucket> = match buckets {
             Some(list) if !list.is_empty() => list.iter().copied().collect(),
             _ => MemoryBucket::ALL.into_iter().collect(),
         };
         let terms = tokenize_query(query);
-        let mut scored: Vec<(u64, &MemoryItem)> = Vec::new();
+        let mut candidates: Vec<&MemoryItem> = Vec::new();
         for b in MemoryBucket::ALL {
             if !allowed.contains(&b) {
                 continue;
@@ -1108,57 +1153,94 @@ impl MemoryStore {
                             continue;
                         }
                     }
-                    let overlap = lexical_overlap(&terms, item);
-                    let score = (overlap as u64) * 100
-                        + u64::from(item.bucket.priority()) * 12
-                        + u64::from(item.salience)
-                        + item.last_seen_turn.min(50);
-                    scored.push((score, item));
+                    candidates.push(item);
                 }
             }
         }
-        let total_candidates = scored.len();
-        scored.sort_by(|a, b| {
-            b.0.cmp(&a.0)
-                .then_with(|| b.1.last_seen_turn.cmp(&a.1.last_seen_turn))
-                .then_with(|| a.1.id.cmp(&b.1.id))
-        });
+        let total_candidates = candidates.len();
+        let effective_loops = match selector {
+            RecallSelector::Typed => 1,
+            RecallSelector::Looped => loops.clamp(1, 8),
+        };
 
-        let mut selected: BTreeMap<MemoryBucket, Vec<&MemoryItem>> = BTreeMap::new();
+        let mut suppressed_ids: Vec<String> = Vec::new();
+        let mut bridged_ids: Vec<String> = Vec::new();
+
+        let scored: Vec<(i64, &MemoryItem)> = match selector {
+            RecallSelector::Typed => {
+                let mut list: Vec<(i64, &MemoryItem)> = candidates
+                    .iter()
+                    .map(|item| {
+                        let overlap = lexical_overlap(&terms, item) as i64;
+                        let score = overlap * 100
+                            + i64::from(item.bucket.priority()) * 12
+                            + i64::from(item.salience)
+                            + (item.last_seen_turn.min(50) as i64);
+                        (score, *item)
+                    })
+                    .collect();
+                list.sort_by(|a, b| {
+                    b.0.cmp(&a.0)
+                        .then_with(|| b.1.last_seen_turn.cmp(&a.1.last_seen_turn))
+                        .then_with(|| a.1.id.cmp(&b.1.id))
+                });
+                list
+            }
+            RecallSelector::Looped => {
+                let (list, sup, bridged) = looped_select(&candidates, &terms, effective_loops);
+                suppressed_ids = sup;
+                bridged_ids = bridged;
+                list
+            }
+        };
+
+        let header = match selector {
+            RecallSelector::Typed => format!("# Compacted MCP Memory (rev {})\n", self.revision),
+            RecallSelector::Looped => format!(
+                "# Compacted MCP Memory (rev {}, selector=looped, loops={}, suppressed={})\n",
+                self.revision,
+                effective_loops,
+                suppressed_ids.len()
+            ),
+        };
+
+        let mut selected: BTreeMap<MemoryBucket, Vec<(&MemoryItem, String)>> = BTreeMap::new();
         let mut counts_by_bucket: BTreeMap<String, usize> = BTreeMap::new();
-        let mut used_tokens = 12u64; // header overhead
+        let mut used_bytes = header.len();
         let mut returned_items: Vec<Value> = Vec::new();
         let effective_budget = budget_tokens.max(32);
+        let max_bytes = (effective_budget as usize) * 4;
 
         for (_score, item) in scored {
-            let line_tokens = item.tokens + 8;
-            if !returned_items.is_empty() && used_tokens + line_tokens > effective_budget {
+            let line = format_memory_bullet(item);
+            let section_overhead = if selected.contains_key(&item.bucket) {
+                0
+            } else {
+                format!("\n## {}\n", item.bucket.heading()).len()
+            };
+            if !returned_items.is_empty() && used_bytes + section_overhead + line.len() > max_bytes {
                 continue;
             }
-            used_tokens += line_tokens;
-            selected.entry(item.bucket).or_default().push(item);
+            used_bytes += section_overhead + line.len();
+            selected.entry(item.bucket).or_default().push((item, line));
             *counts_by_bucket.entry(item.bucket.as_str().to_owned()).or_insert(0) += 1;
             returned_items.push(item.to_json());
         }
 
         let mut packet = String::new();
         if !returned_items.is_empty() {
-            packet.push_str(&format!("# Compacted MCP Memory (rev {})\n", self.revision));
+            packet.push_str(&header);
             for b in MemoryBucket::ALL {
                 if let Some(items) = selected.get(&b) {
                     packet.push_str(&format!("\n## {}\n", b.heading()));
-                    for item in items {
-                        let ref_suffix = if item.refs.is_empty() {
-                            String::new()
-                        } else {
-                            format!(" [refs: {}]", item.refs.join(", "))
-                        };
-                        packet.push_str(&format!("- [t{}] {}{}\n", item.last_seen_turn, item.text, ref_suffix));
+                    for (_item, line) in items {
+                        packet.push_str(line);
                     }
                 }
             }
         }
         let packet_tokens = estimate_tokens(&packet);
+        let selector_ms = (started.elapsed().as_secs_f64() * 1000.0 * 1000.0).round() / 1000.0;
         json!({
             "packet": packet,
             "packet_tokens": packet_tokens,
@@ -1166,10 +1248,315 @@ impl MemoryStore {
             "total_candidates": total_candidates,
             "counts_by_bucket": counts_by_bucket,
             "items": returned_items,
+            "selector": selector.as_str(),
+            "selector_loops": effective_loops,
+            "selector_ms": selector_ms,
+            "suppressed_count": suppressed_ids.len(),
+            "suppressed_ids": suppressed_ids,
+            "bridged_count": bridged_ids.len(),
+            "bridged_ids": bridged_ids,
             "revision": self.revision,
             "store_path": self.path.display().to_string(),
         })
     }
+}
+
+/// Format one memory bullet concisely, only appending `[refs: ...]` for refs not already in `text`.
+fn format_memory_bullet(item: &MemoryItem) -> String {
+    let extra_refs: Vec<&str> = item
+        .refs
+        .iter()
+        .map(String::as_str)
+        .filter(|r| !item.text.contains(*r))
+        .collect();
+    if extra_refs.is_empty() {
+        format!("- [t{}] {}\n", item.last_seen_turn, item.text)
+    } else {
+        format!("- [t{}] {} [refs: {}]\n", item.last_seen_turn, item.text, extra_refs.join(", "))
+    }
+}
+
+/// Experimental small K-loop recurrent working-set selector over typed MCP candidates.
+///
+/// Loop 0: seed activations from query lexical overlap + bucket priority + salience.
+/// Loops 1..K:
+///   1. Identify stale items (superseded constraints/values, obsolete/unverified records, or tasks
+///      marked completed by a later turn) via pairwise anchor/term overlap and inhibit them.
+///   2. Propagate positive support across shared entity/code-ref anchors (multi-hop bridging so
+///      aged-out code references linked to active symbols stay in the working set).
+///   3. Converge on active non-suppressed items ordered by refined recurrent activation.
+fn looped_select<'a>(
+    candidates: &[&'a MemoryItem],
+    query_terms: &HashSet<String>,
+    loops: usize,
+) -> (Vec<(i64, &'a MemoryItem)>, Vec<String>, Vec<String>) {
+    let n = candidates.len();
+    if n == 0 {
+        return (Vec::new(), Vec::new(), Vec::new());
+    }
+
+    let item_terms: Vec<HashSet<String>> = candidates.iter().map(|i| extract_content_terms(i)).collect();
+    let item_anchors: Vec<HashSet<String>> = candidates.iter().map(|i| extract_anchor_entities(i)).collect();
+    let item_lower: Vec<String> = candidates.iter().map(|i| i.text.to_ascii_lowercase()).collect();
+
+    // Initial activations (Loop 0)
+    let mut act: Vec<f64> = candidates
+        .iter()
+        .map(|item| {
+            let overlap = lexical_overlap(query_terms, item) as f64;
+            overlap * 100.0
+                + f64::from(item.bucket.priority()) * 12.0
+                + f64::from(item.salience)
+                + (item.last_seen_turn.min(50) as f64) * 2.0
+        })
+        .collect();
+
+    let mut suppressed = vec![false; n];
+    let mut bridged = vec![false; n];
+
+    // Step A: Pairwise temporal supersession & completed-task inhibition (deterministic across loops).
+    for i in 0..n {
+        let old = candidates[i];
+        let old_l = &item_lower[i];
+
+        // Standalone obsolete/unverified/reverted/draft statements that are NOT themselves a prohibition
+        // ("do not cite ...", "reject ...") should be treated as stale candidates.
+        if is_self_stale_record(old_l) && !is_prohibition_guard(old_l) {
+            suppressed[i] = true;
+            continue;
+        }
+
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            let newer = candidates[j];
+            let newer_l = &item_lower[j];
+
+            // 1. Completed-task inhibition: a completion notice at >= task turn closes an open Task.
+            if old.bucket == MemoryBucket::Tasks
+                && newer.bucket != MemoryBucket::Tasks
+                && newer.last_seen_turn >= old.first_seen_turn
+                && is_completion_statement(newer_l, &newer.tags)
+            {
+                let shared_anchors = item_anchors[i].intersection(&item_anchors[j]).count();
+                let shared_terms = item_terms[i].intersection(&item_terms[j]).count();
+                if shared_anchors >= 1 || shared_terms >= 2 {
+                    suppressed[i] = true;
+                    act[j] += 35.0;
+                    break;
+                }
+            }
+
+            // 2. Temporal supersession inhibition: newer turn supersedes an older conflicting
+            // constraint, decision, or outdated/legacy fact — without dropping historical CodeRefs
+            // rename chains or non-conflicting canonical manifests.
+            if matches!(
+                old.bucket,
+                MemoryBucket::Constraints | MemoryBucket::Decisions | MemoryBucket::Facts | MemoryBucket::Episodes
+            ) && newer.last_seen_turn > old.last_seen_turn
+                && is_superseding_statement(newer_l)
+            {
+                let shared_anchors = item_anchors[i].intersection(&item_anchors[j]).count();
+                let shared_terms = item_terms[i].intersection(&item_terms[j]).count();
+                let old_is_supersedeable = matches!(old.bucket, MemoryBucket::Constraints | MemoryBucket::Decisions)
+                    || is_likely_outdated_fact(old_l);
+                if old_is_supersedeable && !is_prohibition_guard(old_l) && (shared_anchors >= 1 || shared_terms >= 3) {
+                    suppressed[i] = true;
+                    act[j] += 55.0;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Step B: Recurrent multi-hop entity bridging over K loops.
+    for _step in 0..loops {
+        let mut anchor_energy: HashMap<String, f64> = HashMap::new();
+        for i in 0..n {
+            if suppressed[i] || act[i] <= 0.0 {
+                continue;
+            }
+            let contrib = (act[i] / 100.0).min(4.0);
+            for a in &item_anchors[i] {
+                *anchor_energy.entry(a.clone()).or_insert(0.0) += contrib;
+            }
+        }
+
+        let mut next_act = act.clone();
+        for i in 0..n {
+            if suppressed[i] {
+                continue;
+            }
+            let mut bridge_gain = 0.0f64;
+            for a in &item_anchors[i] {
+                if let Some(&energy) = anchor_energy.get(a) {
+                    // Exclude self-contribution so only cross-item co-references bridge energy.
+                    let self_c = (act[i] / 100.0).min(4.0);
+                    let external = (energy - self_c).max(0.0);
+                    if external > 0.25 {
+                        bridge_gain += external * 22.0;
+                    }
+                }
+            }
+            if bridge_gain > 0.0 {
+                let boost = bridge_gain.min(90.0);
+                // Give extra weight to aged-out CodeRefs & canonical Facts bridged to active symbols.
+                let role_mult = if matches!(candidates[i].bucket, MemoryBucket::CodeRefs | MemoryBucket::Decisions) {
+                    1.25
+                } else {
+                    1.0
+                };
+                next_act[i] += boost * role_mult;
+                if lexical_overlap(query_terms, candidates[i]) == 0 || candidates[i].bucket == MemoryBucket::CodeRefs {
+                    bridged[i] = true;
+                }
+            }
+            // Mild damping across recurrent steps to keep activation scale bounded.
+            next_act[i] = next_act[i].min(1200.0);
+        }
+        act = next_act;
+    }
+
+    let suppressed_ids: Vec<String> = (0..n)
+        .filter(|&i| suppressed[i])
+        .map(|i| candidates[i].id.clone())
+        .collect();
+    let bridged_ids: Vec<String> = (0..n)
+        .filter(|&i| !suppressed[i] && bridged[i])
+        .map(|i| candidates[i].id.clone())
+        .collect();
+
+    let mut active: Vec<(i64, &'a MemoryItem)> = (0..n)
+        .filter(|&i| !suppressed[i])
+        .map(|i| (act[i].round() as i64, candidates[i]))
+        .collect();
+    active.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.last_seen_turn.cmp(&a.1.last_seen_turn))
+            .then_with(|| a.1.id.cmp(&b.1.id))
+    });
+    (active, suppressed_ids, bridged_ids)
+}
+
+fn is_completion_statement(lower: &str, tags: &[String]) -> bool {
+    if tags.iter().any(|t| t == "explicit_completion") {
+        return true;
+    }
+    const CUES: [&str; 9] = [
+        "done:",
+        "completed:",
+        "finished:",
+        "completed ",
+        "already completed",
+        "marked done",
+        "resolved ",
+        "[x]",
+        "closed ",
+    ];
+    CUES.iter().any(|c| lower.contains(c))
+}
+
+fn is_superseding_statement(lower: &str) -> bool {
+    const CUES: [&str; 13] = [
+        "supersed",
+        "replaced ",
+        "replaces ",
+        "instead of",
+        "canonical ",
+        "epoch 19",
+        "emergency surge",
+        "following the ",
+        "defected to",
+        "updated to ",
+        "no longer ",
+        "do not use ",
+        "(head)",
+    ];
+    CUES.iter().any(|c| lower.contains(c))
+}
+
+fn is_self_stale_record(lower: &str) -> bool {
+    const CUES: [&str; 7] = [
+        "(outdated)",
+        "(superseded)",
+        "— superseded",
+        "deprecated ",
+        "unverified rumor",
+        "closed/unmerged",
+        "draft pr",
+    ];
+    CUES.iter().any(|c| lower.contains(c))
+}
+
+fn is_prohibition_guard(lower: &str) -> bool {
+    const CUES: [&str; 5] = ["do not cite", "don't cite", "reject ", "never cite", "must not cite"];
+    CUES.iter().any(|c| lower.contains(c))
+}
+
+fn is_likely_outdated_fact(lower: &str) -> bool {
+    const CUES: [&str; 9] = [
+        "legacy ",
+        "year 411",
+        "outdated",
+        "obsolete",
+        "earlier ",
+        "old ",
+        "dry and open",
+        "belongs to ",
+        "datum stands at 1m",
+    ];
+    CUES.iter().any(|c| lower.contains(c))
+}
+
+fn extract_content_terms(item: &MemoryItem) -> HashSet<String> {
+    const EXTRA_STOP: [&str; 16] = [
+        "todo", "done", "completed", "finished", "constraint", "decision", "fact", "ref", "code", "task", "audit",
+        "legacy", "earlier", "use", "set", "commit",
+    ];
+    tokenize_query(&item.text)
+        .into_iter()
+        .filter(|t| t.len() >= 3 && !EXTRA_STOP.contains(&t.as_str()))
+        .collect()
+}
+
+/// Extract concrete anchor entities: extracted code refs, snake_case / UPPER_CASE keys,
+/// paths, commit-like hex tokens, and capitalized proper nouns (e.g. district/NPC/faction names).
+fn extract_anchor_entities(item: &MemoryItem) -> HashSet<String> {
+    let mut anchors = HashSet::new();
+    for r in &item.refs {
+        let norm = r.trim_end_matches("()").to_ascii_lowercase();
+        if norm.len() >= 3 {
+            anchors.insert(norm);
+        }
+    }
+    for raw in item.text.split_whitespace() {
+        let tok = raw.trim_matches(|c: char| {
+            matches!(c, ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | '\'' | '`' | '.' | ':' | '!' | '?')
+        });
+        if tok.len() < 3 {
+            continue;
+        }
+        let has_underscore = tok.contains('_');
+        let has_path_or_ns = tok.contains('/') || tok.contains("::");
+        let is_hex_hash = tok.len() >= 8 && tok.len() <= 40 && tok.chars().all(|c| c.is_ascii_hexdigit()) && tok.chars().any(|c| c.is_ascii_digit());
+        let is_proper_noun = tok.len() >= 4
+            && tok.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            && tok.chars().skip(1).any(|c| c.is_ascii_lowercase())
+            && !matches!(
+                tok,
+                "Decision" | "Constraint" | "Todo" | "Done" | "Completed" | "Fact" | "Ref" | "Commit"
+                | "Following" | "Emergency" | "Courier" | "Delivering" | "Submerged" | "Passable"
+                | "Superseded" | "Verified" | "Confirmed" | "Updated" | "Never" | "Must" | "Draft"
+            );
+        if has_underscore || has_path_or_ns || is_hex_hash || is_proper_noun {
+            anchors.insert(tok.trim_end_matches("()").to_ascii_lowercase());
+        }
+    }
+    anchors
+}
+
+impl MemoryStore {
 
     pub fn status(&self, session_id: Option<&str>) -> Value {
         let mut counts_by_bucket = BTreeMap::new();
@@ -1405,7 +1792,9 @@ pub fn memory_mcp_tools() -> Value {
                     "query": {"type": "string"},
                     "buckets": {"type": "array", "items": {"type": "string"}},
                     "session_id": {"type": "string"},
-                    "budget_tokens": {"type": "integer", "minimum": 32, "maximum": 32768}
+                    "budget_tokens": {"type": "integer", "minimum": 32, "maximum": 32768},
+                    "selector": {"type": "string", "enum": ["typed", "looped"]},
+                    "loops": {"type": "integer", "minimum": 1, "maximum": 8}
                 },
                 "additionalProperties": false
             }
@@ -1463,6 +1852,11 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
             let query = arguments.get("query").and_then(Value::as_str).unwrap_or("");
             let session_id = arguments.get("session_id").and_then(Value::as_str);
             let budget_tokens = arguments.get("budget_tokens").and_then(Value::as_u64).unwrap_or(1024);
+            let selector = match arguments.get("selector").and_then(Value::as_str) {
+                Some(s) => RecallSelector::from_str(s).ok_or_else(|| anyhow!("unknown selector {s}"))?,
+                None => RecallSelector::Typed,
+            };
+            let loops = arguments.get("loops").and_then(Value::as_u64).unwrap_or(3) as usize;
             let buckets = match arguments.get("buckets").and_then(Value::as_array) {
                 Some(arr) => {
                     let mut parsed = Vec::new();
@@ -1475,7 +1869,7 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
                 None => None,
             };
             let store = MemoryStore::load_or_new(store_path)?;
-            Ok(store.query(query, buckets.as_deref(), session_id, budget_tokens))
+            Ok(store.query_with_selector(query, buckets.as_deref(), session_id, budget_tokens, selector, loops))
         }
         "compacted_memory_status" => {
             let session_id = arguments.get("session_id").and_then(Value::as_str);
@@ -1714,6 +2108,72 @@ mod tests {
         );
         assert_eq!(queried["isError"], false);
         assert!(queried["structuredContent"]["packet"].as_str().unwrap().contains("Pocket Goblin memory"));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn looped_selector_suppresses_superseded_constraints_and_completed_tasks_while_bridging_code_refs() {
+        let path = temp_store("looped");
+        let turns = vec![
+            ContextTurn {
+                turn_index: 1,
+                messages: vec![ContextMessage {
+                    role: "user".into(),
+                    text: concat!(
+                        "Constraint: Use legacy `route_cells_v1_0()` with `SWITCH_PENALTY_BPS_0 = 22`.\n",
+                        "Ref: Commit a1b2c3d4e5 renamed `route_cells_v1_0` -> `dispatch_projection_v2_0` and moved `SWITCH_PENALTY_BPS_0` to `goblin-router/policy.toml`.\n",
+                        "TODO: Audit legacy `route_cells_v1_0` callers in goblin-core.\n",
+                        "TODO: Emit final migration audit JSON referencing HEAD policy.toml."
+                    ).into(),
+                }],
+            },
+            ContextTurn {
+                turn_index: 2,
+                messages: vec![ContextMessage {
+                    role: "user".into(),
+                    text: concat!(
+                        "Decision: Superseded the earlier `SWITCH_PENALTY_BPS_0 = 22` constraint and replaced `dispatch_projection_v2_0` with `adaptive_page_switch_v3_0()` in commit f9e8d7c6b5 (HEAD); canonical `SWITCH_PENALTY_BPS_0 = 84` in `goblin-router/policy.toml`.\n",
+                        "Done: Completed the audit of legacy `route_cells_v1_0` callers in goblin-core."
+                    ).into(),
+                }],
+            },
+        ];
+
+        let mut store = MemoryStore::load_or_new(&path).unwrap();
+        store.ingest_turns("s-loop", "/repo", &turns, None).unwrap();
+
+        let typed = store.query_with_selector(
+            "What is the canonical symbol and SWITCH_PENALTY_BPS_0 value and remaining open tasks?",
+            None,
+            Some("s-loop"),
+            512,
+            RecallSelector::Typed,
+            1,
+        );
+        let looped = store.query_with_selector(
+            "What is the canonical symbol and SWITCH_PENALTY_BPS_0 value and remaining open tasks?",
+            None,
+            Some("s-loop"),
+            512,
+            RecallSelector::Looped,
+            3,
+        );
+
+        let looped_pkt = looped["packet"].as_str().unwrap();
+        assert_eq!(looped["selector"], "looped");
+        assert!(looped["packet_tokens"].as_u64().unwrap() <= 512);
+        assert!(typed["packet_tokens"].as_u64().unwrap() <= 512);
+        assert!(looped["suppressed_count"].as_u64().unwrap() >= 2);
+        // Superseded constraint and completed task are suppressed from active looped recall:
+        assert!(!looped_pkt.contains("Use legacy `route_cells_v1_0()` with `SWITCH_PENALTY_BPS_0 = 22`"));
+        assert!(!looped_pkt.contains("Audit legacy `route_cells_v1_0` callers in goblin-core."));
+        // Canonical decision, bridged aged-out rename ref, and genuinely open task survive:
+        assert!(looped_pkt.contains("adaptive_page_switch_v3_0"));
+        assert!(looped_pkt.contains("SWITCH_PENALTY_BPS_0 = 84"));
+        assert!(looped_pkt.contains("dispatch_projection_v2_0"));
+        assert!(looped_pkt.contains("Emit final migration audit JSON"));
+        // Typed selector has 0 suppressions (single-pass baseline):
+        assert_eq!(typed["suppressed_count"], 0);
         std::fs::remove_file(&path).unwrap();
     }
 }

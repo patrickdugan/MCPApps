@@ -6,6 +6,7 @@ CPU fixture and verifier port of [HybridTRMLDT MCP-08A](https://github.com/Moral
 - [Frozen manifest](mcp08/manifest.json)
 - [Fixtures](mcp08/fixtures.py) and [verifiers](mcp08/verifiers.py)
 - [CPU regression tests](mcp08/test_mcp08.py)
+- [Live XDNA2 NPU Goose ACP memory evaluation](ACP_MEMORY_EVAL_NPU.md) and [scrubbed receipts](acp_memory_eval_npu_receipts.json) (`recent_only` vs `typed_recall` vs experimental `typed_looped` via `apps/pocket-goblin/mcp08_acp_memory_eval.py`)
 
 From the repo root, using Python 3.10+ and Node.js on PATH:
 

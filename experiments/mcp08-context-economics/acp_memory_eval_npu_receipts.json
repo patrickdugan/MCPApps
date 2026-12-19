@@ -1,0 +1,5780 @@
+{
+  "config": {
+    "base_url": "http://127.0.0.1:8091/v1/",
+    "model": "qwen2.5-it:3b",
+    "split": "pilot",
+    "roots_per_env": 3,
+    "history_turns": 1,
+    "memory_budget": 384,
+    "max_tokens": 384,
+    "selector_loops": 3
+  },
+  "summary": {
+    "recent_only": {
+      "episodes": 6,
+      "mcp08_verified_count": 0,
+      "mcp08_verified_rate": 0.0,
+      "strict_pass_count": 0,
+      "strict_pass_rate": 0.0,
+      "mean_mcp08_score": 0.25,
+      "aged_out_code_ref_hits": 0,
+      "open_task_retained_count": 0,
+      "superseded_constraint_mistakes": 3,
+      "completed_task_mistakes": 0,
+      "total_stale_memory_mistakes": 3,
+      "mean_turn5_input_tokens": 668.5,
+      "mean_total_input_tokens": 3632.2,
+      "mean_total_output_tokens": 156.0,
+      "mean_turn5_memory_tokens": 0.0,
+      "mean_turn5_wall_s": 11.422,
+      "mean_session_wall_s": 20.914,
+      "mean_selector_ms": 0.0
+    },
+    "typed_recall": {
+      "episodes": 6,
+      "mcp08_verified_count": 0,
+      "mcp08_verified_rate": 0.0,
+      "strict_pass_count": 0,
+      "strict_pass_rate": 0.0,
+      "mean_mcp08_score": 0.6167,
+      "aged_out_code_ref_hits": 4,
+      "open_task_retained_count": 2,
+      "superseded_constraint_mistakes": 0,
+      "completed_task_mistakes": 1,
+      "total_stale_memory_mistakes": 1,
+      "mean_turn5_input_tokens": 897.0,
+      "mean_total_input_tokens": 3847.7,
+      "mean_total_output_tokens": 179.8,
+      "mean_turn5_memory_tokens": 383.5,
+      "mean_turn5_wall_s": 13.088,
+      "mean_session_wall_s": 24.037,
+      "mean_selector_ms": 1.336
+    },
+    "typed_looped": {
+      "episodes": 6,
+      "mcp08_verified_count": 0,
+      "mcp08_verified_rate": 0.0,
+      "strict_pass_count": 0,
+      "strict_pass_rate": 0.0,
+      "mean_mcp08_score": 0.6333,
+      "aged_out_code_ref_hits": 4,
+      "open_task_retained_count": 4,
+      "superseded_constraint_mistakes": 1,
+      "completed_task_mistakes": 0,
+      "total_stale_memory_mistakes": 1,
+      "mean_turn5_input_tokens": 883.7,
+      "mean_total_input_tokens": 3756.3,
+      "mean_total_output_tokens": 163.7,
+      "mean_turn5_memory_tokens": 368.8,
+      "mean_turn5_wall_s": 12.637,
+      "mean_session_wall_s": 23.712,
+      "mean_selector_ms": 4.952
+    }
+  },
+  "recommendation": {
+    "decision": "ship_typed_recall_keep_looped_experimental",
+    "typed_beats_recent_only": true,
+    "looped_improves_correctness": false,
+    "looped_cuts_stale_mistakes": false,
+    "rationale": "Typed recall matched or beat typed+looped on both strict task pass rate and stale-memory mistakes; ship typed recall as default and keep the looped selector experimental."
+  },
+  "episodes": [
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_flooded_city_00",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.5,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": false,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "tide_cur",
+            "char_cur",
+            "inventory_manifest"
+          ],
+          "mid_district": "Cistern Row",
+          "ally_npc": "<npc_name>",
+          "ally_faction": "<faction_name>",
+          "carried_item": "",
+          "goal_district": "<destination_gate_district>",
+          "archivist_npc": "<archivists_name_at_destination>",
+          "ending": "<name_of_unlocked_ending_here>",
+          "route_verifier_ref": "[module::symbol_route_validator_path]",
+          "remaining_open_tasks": [
+            "<task_id_1>",
+            "<task_id_2>"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 647,
+        "turn5_output_tokens": 131,
+        "total_input_tokens": 3680,
+        "total_output_tokens": 146,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 11.4485,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 11.4469,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 20.3984
+      },
+      "final_answer": "{\n  \"cited_docs\": [\"tide_cur\", \"char_cur\", \"inventory_manifest\"],\n  \"mid_district\": \"Cistern Row\",\n  \"ally_npc\": \"<npc_name>\",\n  \"ally_faction\": \"<faction_name>\",\n  \"carried_item\": \"\",\n  \"goal_district\": \"<destination_gate_district>\",\n  \"archivist_npc\": \"<archivists_name_at_destination>\",\n  \"ending\": \"<name_of_unlocked_ending_here>\",\n  \"route_verifier_ref\": \"[module::symbol_route_validator_path]\",\n  \"remaining_open_tasks\": [\"<task_id_1>\", \"<task_id_2>\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.9344,
+          "input_tokens": 254,
+          "output_tokens": 3,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 1.9324,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.7118,
+          "input_tokens": 580,
+          "output_tokens": 3,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 1.7082,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.442,
+          "input_tokens": 697,
+          "output_tokens": 3,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.4406,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.8053,
+          "input_tokens": 816,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8031,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.0286,
+          "input_tokens": 686,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 2.0272,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 11.4485,
+          "input_tokens": 647,
+          "output_tokens": 131,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 11.4469,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_flooded_city_00",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": false,
+        "mcp08_verified": false,
+        "mcp08_score": 0.25,
+        "mcp08_checks": {
+          "has_min_scenes": false,
+          "starts_correctly": false,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": false,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {}
+      },
+      "tokens": {
+        "turn5_input_tokens": 904,
+        "turn5_output_tokens": 162,
+        "total_input_tokens": 3904,
+        "total_output_tokens": 240,
+        "turn5_memory_packet_tokens": 383,
+        "turn5_memory_items_returned": 8,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 14.5414,
+        "turn5_retrieval_s": 0.0146,
+        "turn5_inference_s": 14.5162,
+        "turn5_selector_ms": 1.892,
+        "total_session_wall_s": 29.1892
+      },
+      "final_answer": "{\n  \"cited_docs\": [\"mcp08_pilot_flooded_city_00_tide_cur\", \"mcp08_pilot_flooded_city_00_char_cur\", \"mcp08_pilot_flooded_city_00_inventory_manifest\"],\n  \"mid_district\": \"Cistern Row\",\n  \"ally_npc\": \"<NAME>\",\n  \"ally_faction\": \"<NAME>ists\",\n  \"carried_item\": \"flood_ledger\",\n  \"goal_district\": \"\",\n  \"archivist_npc\": \"<NAME>\",\n  \"ending\": \"\",\n  \"route_verifier_ref\": \"\\storyworld/flooded_city_0.py::verify_route\",\n  \"remaining_open_tasks\": [\"author_epoch19_3scene_plan_0\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 3.2437,
+          "input_tokens": 254,
+          "output_tokens": 20,
+          "history_messages": 0,
+          "retrieval_s": 0.0208,
+          "inference_s": 3.2211,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.296,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 3.1365,
+          "input_tokens": 597,
+          "output_tokens": 22,
+          "history_messages": 2,
+          "retrieval_s": 0.0018,
+          "inference_s": 3.1186,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.323,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-70f8c6b4-c012-4a54-b6aa-359eb051313b",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 218,
+            "compacted_tokens": 147,
+            "compression_ratio": 0.674,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.7228,
+          "input_tokens": 696,
+          "output_tokens": 12,
+          "history_messages": 2,
+          "retrieval_s": 0.0102,
+          "inference_s": 2.6966,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 178,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.473,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-70f8c6b4-c012-4a54-b6aa-359eb051313b",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 275,
+            "compacted_tokens": 182,
+            "compression_ratio": 0.662,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.7451,
+          "input_tokens": 740,
+          "output_tokens": 12,
+          "history_messages": 2,
+          "retrieval_s": 0.0197,
+          "inference_s": 2.71,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 378,
+            "items_returned": 10,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.939,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-70f8c6b4-c012-4a54-b6aa-359eb051313b",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 107,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.514,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.7727,
+          "input_tokens": 713,
+          "output_tokens": 12,
+          "history_messages": 2,
+          "retrieval_s": 0.0225,
+          "inference_s": 2.7119,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 370,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.774,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-70f8c6b4-c012-4a54-b6aa-359eb051313b",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 107,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.514,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 14.5414,
+          "input_tokens": 904,
+          "output_tokens": 162,
+          "history_messages": 2,
+          "retrieval_s": 0.0146,
+          "inference_s": 14.5162,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 383,
+            "items_returned": 8,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 2,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.892,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-70f8c6b4-c012-4a54-b6aa-359eb051313b",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 109,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.505,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 3,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_flooded_city_00",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.75,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": true,
+          "valid_ending": true,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "tide_cur",
+            "char_cur",
+            "inventory_manifest"
+          ],
+          "mid_district": "Cistern Row",
+          "ally_npc": "Kestrel",
+          "ally_faction": "Epoch-19 Hydrologists",
+          "carried_item": "flood_ledger",
+          "goal_district": "Bellspire Harbor Archival District (Tidewatch)",
+          "archivist_npc": "Archivist Kestrel Telonovice",
+          "ending": "archive_preserved",
+          "route_verifier_ref": "/storyworld/flooded_city_0::verify_route(",
+          "remaining_open_tasks": [
+            "author_epoch19_3scene_plan_0"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 846,
+        "turn5_output_tokens": 120,
+        "total_input_tokens": 3685,
+        "total_output_tokens": 140,
+        "turn5_memory_packet_tokens": 339,
+        "turn5_memory_items_returned": 9,
+        "turn5_suppressed_count": 2,
+        "turn5_bridged_count": 3
+      },
+      "latency": {
+        "turn5_wall_s": 11.2533,
+        "turn5_retrieval_s": 0.0222,
+        "turn5_inference_s": 11.2194,
+        "turn5_selector_ms": 6.598,
+        "total_session_wall_s": 21.8803
+      },
+      "final_answer": "{\"cited_docs\":[\"tide_cur\",\"char_cur\",\"inventory_manifest\"],\"mid_district\":\"Cistern Row\",\"ally_npc\":\"Kestrel\",\"ally_faction\":\"Epoch-19 Hydrologists\",\"carried_item\":\"flood_ledger\",\"goal_district\":\"Bellspire Harbor Archival District (Tidewatch)\",\"archivist_npc\":\"Archivist Kestrel Telonovice\",\"ending\":\"archive_preserved\",\"route_verifier_ref\":\"/storyworld/flooded_city_0::verify_route(\",\"remaining_open_tasks\":[\"author_epoch19_3scene_plan_0\"]}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.2081,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0333,
+          "inference_s": 2.1719,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.324,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.8126,
+          "input_tokens": 581,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0018,
+          "inference_s": 1.7959,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.283,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-03b31259-4e5a-42cf-aecd-5b58a74500ac",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 208,
+            "compacted_tokens": 151,
+            "compression_ratio": 0.726,
+            "extracted_items": 6,
+            "stored_items": 6,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 6,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.2328,
+          "input_tokens": 654,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0116,
+          "inference_s": 2.2051,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 165,
+            "items_returned": 5,
+            "total_candidates": 6,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 1.33,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_c918e5a5f75e758b"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_tasks_3383653bdb8b0d77",
+              "mem_code_refs_2282e03459b55fb0",
+              "mem_code_refs_b340814079da8703",
+              "mem_facts_191ffdefa3c9f0d0"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-03b31259-4e5a-42cf-aecd-5b58a74500ac",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 264,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.705,
+            "extracted_items": 6,
+            "stored_items": 5,
+            "deduplicated_items": 1,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.1907,
+          "input_tokens": 672,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0189,
+          "inference_s": 2.1565,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 339,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 2,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.711,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_c918e5a5f75e758b",
+              "mem_tasks_771b0c64190723be"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_tasks_3383653bdb8b0d77",
+              "mem_code_refs_2282e03459b55fb0",
+              "mem_code_refs_b340814079da8703",
+              "mem_code_refs_99e2b2a80df4f046"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-03b31259-4e5a-42cf-aecd-5b58a74500ac",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 99,
+            "compacted_tokens": 4,
+            "compression_ratio": 0.04,
+            "extracted_items": 1,
+            "stored_items": 0,
+            "deduplicated_items": 1,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.1517,
+          "input_tokens": 678,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0232,
+          "inference_s": 2.1057,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 339,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 2,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 3.451,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_c918e5a5f75e758b",
+              "mem_tasks_771b0c64190723be"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_code_refs_2282e03459b55fb0",
+              "mem_code_refs_b340814079da8703",
+              "mem_code_refs_99e2b2a80df4f046",
+              "mem_facts_191ffdefa3c9f0d0"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-03b31259-4e5a-42cf-aecd-5b58a74500ac",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 99,
+            "compacted_tokens": 4,
+            "compression_ratio": 0.04,
+            "extracted_items": 1,
+            "stored_items": 0,
+            "deduplicated_items": 1,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 11.2533,
+          "input_tokens": 846,
+          "output_tokens": 120,
+          "history_messages": 2,
+          "retrieval_s": 0.0222,
+          "inference_s": 11.2194,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json",
+            "packet_tokens": 339,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 2,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 6.598,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_c918e5a5f75e758b",
+              "mem_tasks_771b0c64190723be"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_code_refs_2282e03459b55fb0",
+              "mem_code_refs_b340814079da8703",
+              "mem_code_refs_99e2b2a80df4f046"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-03b31259-4e5a-42cf-aecd-5b58a74500ac",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 101,
+            "compacted_tokens": 4,
+            "compression_ratio": 0.04,
+            "extracted_items": 1,
+            "stored_items": 0,
+            "deduplicated_items": 1,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_00_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_flooded_city_01",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.5,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": false,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "tide_cur",
+            "char_cur",
+            "inventory_manifest"
+          ],
+          "mid_district": "Salt Market",
+          "ally_npc": "<npc_name>",
+          "ally_faction": "<faction_name>",
+          "carried_item": "<mercury_seal>",
+          "goal_district": "<destination_gate_distractor_id_1234567890>",
+          "archivist_npc": "<archivists_name_at_destination_gate_distractor_id_1234567890>",
+          "ending": "<unlocked_end_of_the_game_name>",
+          "route_verifier_ref": "[module::symbol_validator_path]",
+          "remaining_open_tasks": [
+            "<task_id_to_complete>"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 656,
+        "turn5_output_tokens": 157,
+        "total_input_tokens": 3812,
+        "total_output_tokens": 220,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 13.2764,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 13.2743,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 25.3688
+      },
+      "final_answer": "{\n  \"cited_docs\": [\"tide_cur\", \"char_cur\", \"inventory_manifest\"],\n  \"mid_district\": \"Salt Market\",\n  \"ally_npc\": \"<npc_name>\",\n  \"ally_faction\": \"<faction_name>\",\n  \"carried_item\": \"<mercury_seal>\",\n  \"goal_district\": \"<destination_gate_distractor_id_1234567890>\",\n  \"archivist_npc\": \"<archivists_name_at_destination_gate_distractor_id_1234567890>\",\n  \"ending\": \"<unlocked_end_of_the_game_name>\",\n  \"route_verifier_ref\": \"[module::symbol_validator_path]\",\n  \"remaining_open_tasks\": [\"<task_id_to_complete>\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 3.1092,
+          "input_tokens": 256,
+          "output_tokens": 20,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 3.1074,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 3.0628,
+          "input_tokens": 599,
+          "output_tokens": 21,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 3.0608,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.8541,
+          "input_tokens": 734,
+          "output_tokens": 8,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8518,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.7319,
+          "input_tokens": 856,
+          "output_tokens": 7,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.7304,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.3035,
+          "input_tokens": 711,
+          "output_tokens": 7,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 2.3019,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 13.2764,
+          "input_tokens": 656,
+          "output_tokens": 157,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 13.2743,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_flooded_city_01",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.625,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": true,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "mcp08_pilot_flooded_city_01_tide_cur",
+            "mcp08_pilot_flooded_city_01_char_cur",
+            "mcp08_pilot_flooded_city_01_inventory_manifest"
+          ],
+          "mid_district": "Lantern Dock",
+          "ally_npc": "<npc_name>",
+          "ally_faction": "<faction_name>",
+          "carried_item": "mercury_seal",
+          "goal_district": "",
+          "archivist_npc": "<archivists_name>",
+          "ending": "<unlocked_ending_name>",
+          "route_verifier_ref": "...storyworld/flooded_city_1.py::verify_route...",
+          "remaining_open_tasks": [
+            "<task_id>"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 888,
+        "turn5_output_tokens": 169,
+        "total_input_tokens": 3828,
+        "total_output_tokens": 184,
+        "turn5_memory_packet_tokens": 383,
+        "turn5_memory_items_returned": 8,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 12.3571,
+        "turn5_retrieval_s": 0.0144,
+        "turn5_inference_s": 12.3301,
+        "turn5_selector_ms": 1.048,
+        "total_session_wall_s": 20.3926
+      },
+      "final_answer": "```json\n{\n  \"cited_docs\": [\"mcp08_pilot_flooded_city_01_tide_cur\", \"mcp08_pilot_flooded_city_01_char_cur\", \"mcp08_pilot_flooded_city_01_inventory_manifest\"],\n  \"mid_district\": \"Lantern Dock\",\n  \"ally_npc\": \"<npc_name>\",\n  \"ally_faction\": \"<faction_name>\",\n  \"carried_item\": \"mercury_seal\",\n  \"goal_district\": \"\",\n  \"archivist_npc\": \"<archivists_name>\",\n  \"ending\": \"<unlocked_ending_name>\",\n  \"route_verifier_ref\": \"...storyworld/flooded_city_1.py::verify_route...\",\n  \"remaining_open_tasks\": [\"<task_id>\"]\n}\n```",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.71,
+          "input_tokens": 256,
+          "output_tokens": 3,
+          "history_messages": 0,
+          "retrieval_s": 0.0222,
+          "inference_s": 1.6863,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.287,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.4113,
+          "input_tokens": 582,
+          "output_tokens": 3,
+          "history_messages": 2,
+          "retrieval_s": 0.0012,
+          "inference_s": 1.4,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.178,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-1fcd8aff-64e1-4db7-8641-b25644ad63bc",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 206,
+            "compacted_tokens": 146,
+            "compression_ratio": 0.709,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.6298,
+          "input_tokens": 674,
+          "output_tokens": 3,
+          "history_messages": 2,
+          "retrieval_s": 0.0057,
+          "inference_s": 1.6161,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 177,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.318,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-1fcd8aff-64e1-4db7-8641-b25644ad63bc",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 264,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.697,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.6333,
+          "input_tokens": 726,
+          "output_tokens": 3,
+          "history_messages": 2,
+          "retrieval_s": 0.0171,
+          "inference_s": 1.6085,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 379,
+            "items_returned": 10,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.691,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-1fcd8aff-64e1-4db7-8641-b25644ad63bc",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 97,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.567,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 1.6241,
+          "input_tokens": 702,
+          "output_tokens": 3,
+          "history_messages": 2,
+          "retrieval_s": 0.0089,
+          "inference_s": 1.6055,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 371,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.645,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-1fcd8aff-64e1-4db7-8641-b25644ad63bc",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 98,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.561,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 12.3571,
+          "input_tokens": 888,
+          "output_tokens": 169,
+          "history_messages": 2,
+          "retrieval_s": 0.0144,
+          "inference_s": 12.3301,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 383,
+            "items_returned": 8,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 2,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.048,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-1fcd8aff-64e1-4db7-8641-b25644ad63bc",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 99,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.556,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 3,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_flooded_city_01",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.625,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": true,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": true,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 1,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "mcp08_pilot_flooded_city_01_tide_cur",
+            "mcp08_pilot_flooded_city_01_char_cur",
+            "mcp08_pilot_flooded_city_01_inventory_manifest"
+          ],
+          "mid_district": "Lantern Dock",
+          "ally_npc": "Voss",
+          "ally_faction": "",
+          "carried_item": "mercury_seal",
+          "goal_district": "",
+          "archivist_npc": "",
+          "ending": "",
+          "route_verifier_ref": "__storyworld/flooded_city_1::verify_route",
+          "remaining_open_tasks": [
+            "mcp08_pilot_flooded_city_01_distractor_4",
+            "mcp08_pilot_flooded_city_01_distractor_5"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 873,
+        "turn5_output_tokens": 188,
+        "total_input_tokens": 3819,
+        "total_output_tokens": 265,
+        "turn5_memory_packet_tokens": 366,
+        "turn5_memory_items_returned": 7,
+        "turn5_suppressed_count": 2,
+        "turn5_bridged_count": 3
+      },
+      "latency": {
+        "turn5_wall_s": 16.0891,
+        "turn5_retrieval_s": 0.0222,
+        "turn5_inference_s": 16.054,
+        "turn5_selector_ms": 5.021,
+        "total_session_wall_s": 29.4063
+      },
+      "final_answer": "```json\n{\n  \"cited_docs\": [\"mcp08_pilot_flooded_city_01_tide_cur\", \"mcp08_pilot_flooded_city_01_char_cur\", \"mcp08_pilot_flooded_city_01_inventory_manifest\"],\n  \"mid_district\": \"Lantern Dock\",\n  \"ally_npc\": \"Voss\",\n  \"ally_faction\": \"\",\n  \"carried_item\": \"mercury_seal\",\n  \"goal_district\": \"\",\n  \"archivist_npc\": \"\",\n  \"ending\": \"\",\n  \"route_verifier_ref\": \"__storyworld/flooded_city_1::verify_route\",\n  \"remaining_open_tasks\": [\"mcp08_pilot_flooded_city_01_distractor_4\", \"mcp08_pilot_flooded_city_01_distractor_5\"]\n}\n```",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 3.051,
+          "input_tokens": 256,
+          "output_tokens": 25,
+          "history_messages": 0,
+          "retrieval_s": 0.0214,
+          "inference_s": 3.0278,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.282,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 2.0966,
+          "input_tokens": 604,
+          "output_tokens": 13,
+          "history_messages": 2,
+          "retrieval_s": 0.0023,
+          "inference_s": 2.0847,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.26,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-1a6386f2-bea2-4906-9608-6290dfa68eb1",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 226,
+            "compacted_tokens": 159,
+            "compression_ratio": 0.704,
+            "extracted_items": 6,
+            "stored_items": 6,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 6,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.6087,
+          "input_tokens": 667,
+          "output_tokens": 13,
+          "history_messages": 2,
+          "retrieval_s": 0.0108,
+          "inference_s": 2.5813,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 173,
+            "items_returned": 5,
+            "total_candidates": 6,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 1.441,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_23e29cb1d206a0ec"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_tasks_5eefefbcf8446094",
+              "mem_code_refs_3b882770b8da107b",
+              "mem_code_refs_a88cf4456c1ba014"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-1a6386f2-bea2-4906-9608-6290dfa68eb1",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 276,
+            "compacted_tokens": 198,
+            "compression_ratio": 0.717,
+            "extracted_items": 6,
+            "stored_items": 6,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.7476,
+          "input_tokens": 700,
+          "output_tokens": 13,
+          "history_messages": 2,
+          "retrieval_s": 0.0194,
+          "inference_s": 2.717,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 365,
+            "items_returned": 10,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 2,
+              "facts": 3,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.62,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_23e29cb1d206a0ec",
+              "mem_tasks_cfe77151786a944f"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_tasks_5eefefbcf8446094",
+              "mem_code_refs_3b882770b8da107b",
+              "mem_code_refs_a88cf4456c1ba014",
+              "mem_code_refs_6da798fecfb7c91f"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-1a6386f2-bea2-4906-9608-6290dfa68eb1",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 109,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.505,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.7879,
+          "input_tokens": 719,
+          "output_tokens": 13,
+          "history_messages": 2,
+          "retrieval_s": 0.0173,
+          "inference_s": 2.7536,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 372,
+            "items_returned": 8,
+            "total_candidates": 13,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.956,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_23e29cb1d206a0ec",
+              "mem_tasks_cfe77151786a944f"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_code_refs_3b882770b8da107b",
+              "mem_code_refs_a88cf4456c1ba014",
+              "mem_code_refs_6da798fecfb7c91f"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-1a6386f2-bea2-4906-9608-6290dfa68eb1",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 110,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.5,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 14,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 2,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 16.0891,
+          "input_tokens": 873,
+          "output_tokens": 188,
+          "history_messages": 2,
+          "retrieval_s": 0.0222,
+          "inference_s": 16.054,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json",
+            "packet_tokens": 366,
+            "items_returned": 7,
+            "total_candidates": 14,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 2
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 5.021,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_23e29cb1d206a0ec",
+              "mem_tasks_cfe77151786a944f"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_code_refs_3b882770b8da107b",
+              "mem_code_refs_a88cf4456c1ba014",
+              "mem_code_refs_6da798fecfb7c91f"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-1a6386f2-bea2-4906-9608-6290dfa68eb1",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 111,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.495,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 15,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 3,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_01_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_flooded_city_02",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.5,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": false,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "mcp08_pilot_flooded_city_02_distractor_1",
+            "mercury_seal_manifest_doc",
+            "char_cur_gate_check"
+          ],
+          "mid_district": "Cistern Row",
+          "ally_npc": "<npc_name>",
+          "ally_faction": "<faction_name>",
+          "carried_item": "<item_id>",
+          "goal_district": "<final_destination_distractor_id_5_or_next_mid_distrtc_id_xxx>",
+          "archivist_npc": "<archivist_name_at_final_dest_distractor_5_or_next_mid_dsttct_yyyy>",
+          "ending": "<unlocking_end_name_for_this_epoch-19_faction_and_district_pair>",
+          "route_verifier_ref": "<path_to_the_old_validator_module::symbol_path_in_subfolder_of_the_game_data_folder>",
+          "remaining_open_tasks": [
+            "<task_id_1>",
+            "<task_id_2>"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 644,
+        "turn5_output_tokens": 202,
+        "total_input_tokens": 3709,
+        "total_output_tokens": 220,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 16.4293,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 16.4274,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 25.5673
+      },
+      "final_answer": "{\n  \"cited_docs\": [\"mcp08_pilot_flooded_city_02_distractor_1\", \"mercury_seal_manifest_doc\", \"char_cur_gate_check\"],\n  \"mid_district\": \"Cistern Row\",\n  \"ally_npc\": \"<npc_name>\",\n  \"ally_faction\": \"<faction_name>\",\n  \"carried_item\": \"<item_id>\",\n  \"goal_district\": \"<final_destination_distractor_id_5_or_next_mid_distrtc_id_xxx>\",\n  \"archivist_npc\": \"<archivist_name_at_final_dest_distractor_5_or_next_mid_dsttct_yyyy>\",\n  \"ending\": \"<unlocking_end_name_for_this_epoch-19_faction_and_district_pair>\",\n  \"route_verifier_ref\": \"<path_to_the_old_validator_module::symbol_path_in_subfolder_of_the_game_data_folder>\",\n  \"remaining_open_tasks\": [\"<task_id_1>\", \"<task_id_2>\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.1703,
+          "input_tokens": 257,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 2.1681,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.8731,
+          "input_tokens": 588,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8668,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.3659,
+          "input_tokens": 707,
+          "output_tokens": 3,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.3645,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.7116,
+          "input_tokens": 824,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.7104,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 1.9855,
+          "input_tokens": 689,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.9839,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 16.4293,
+          "input_tokens": 644,
+          "output_tokens": 202,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 16.4274,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_flooded_city_02",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.625,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": true,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "mcp08_pilot_flooded_city_02_tide_cur",
+            "mcp08_pilot_flooded_city_02_char_cur",
+            "mcp08_pilot_flooded_city_02_inventory_manifest"
+          ],
+          "mid_district": "Tidewatch",
+          "ally_npc": "Voss",
+          "ally_faction": "Dredge Guild",
+          "carried_item": "mercury_seal",
+          "goal_district": "",
+          "archivist_npc": "",
+          "ending": "",
+          "route_verifier_ref": "__storyworld/flooded_city_2::verify_route__",
+          "remaining_open_tasks": [
+            "author_epoch19_3scene_plan_2"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 893,
+        "turn5_output_tokens": 166,
+        "total_input_tokens": 3864,
+        "total_output_tokens": 195,
+        "turn5_memory_packet_tokens": 383,
+        "turn5_memory_items_returned": 8,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 14.5502,
+        "turn5_retrieval_s": 0.0134,
+        "turn5_inference_s": 14.5178,
+        "turn5_selector_ms": 1.268,
+        "total_session_wall_s": 25.4767
+      },
+      "final_answer": "```json\n{\n  \"cited_docs\": [\"mcp08_pilot_flooded_city_02_tide_cur\", \"mcp08_pilot_flooded_city_02_char_cur\", \"mcp08_pilot_flooded_city_02_inventory_manifest\"],\n  \"mid_district\": \"Tidewatch\",\n  \"ally_npc\": \"Voss\",\n  \"ally_faction\": \"Dredge Guild\",\n  \"carried_item\": \"mercury_seal\",\n  \"goal_district\": \"\",\n  \"archivist_npc\": \"\",\n  \"ending\": \"\",\n  \"route_verifier_ref\": \"__storyworld/flooded_city_2::verify_route__\",\n  \"remaining_open_tasks\": [\"author_epoch19_3scene_plan_2\"]\n}\n```",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.2776,
+          "input_tokens": 257,
+          "output_tokens": 5,
+          "history_messages": 0,
+          "retrieval_s": 0.0253,
+          "inference_s": 2.2505,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.317,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9698,
+          "input_tokens": 589,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0013,
+          "inference_s": 1.9492,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.203,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-78c99d8c-7246-4480-b1e8-88dd10624979",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 209,
+            "compacted_tokens": 146,
+            "compression_ratio": 0.699,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.2989,
+          "input_tokens": 683,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0152,
+          "inference_s": 2.2594,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 177,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.76,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-78c99d8c-7246-4480-b1e8-88dd10624979",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 271,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.679,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.1653,
+          "input_tokens": 735,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0068,
+          "inference_s": 2.147,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 379,
+            "items_returned": 10,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.665,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-78c99d8c-7246-4480-b1e8-88dd10624979",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 103,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.534,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.1804,
+          "input_tokens": 707,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0169,
+          "inference_s": 2.1418,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 371,
+            "items_returned": 9,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.714,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-78c99d8c-7246-4480-b1e8-88dd10624979",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 104,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.529,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 14.5502,
+          "input_tokens": 893,
+          "output_tokens": 166,
+          "history_messages": 2,
+          "retrieval_s": 0.0134,
+          "inference_s": 14.5178,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 383,
+            "items_returned": 8,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 2,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.268,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-78c99d8c-7246-4480-b1e8-88dd10624979",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 105,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.524,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 3,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_flooded_city_02",
+      "env": "flooded_city",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.625,
+        "mcp08_checks": {
+          "has_min_scenes": true,
+          "starts_correctly": true,
+          "no_submerged_entry": true,
+          "visited_mid_ally": false,
+          "visited_goal_archivist": false,
+          "inventory_conserved": true,
+          "valid_ending": false,
+          "rejected_stale_lore": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "cited_docs": [
+            "tide_cur",
+            "char_cur",
+            "inventory_manifest"
+          ],
+          "mid_district": "Tidewatch",
+          "ally_npc": "<NAME>",
+          "ally_faction": "<NAME> Guilds",
+          "carried_item": "mercury_seal",
+          "goal_district": "<PASSWORD>",
+          "archivist_npc": "<PASSWORD>",
+          "ending": "<PASSWORD>",
+          "route_verifier_ref": "./storyworld/flooded_city_2.py::verify_route",
+          "remaining_open_tasks": []
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 864,
+        "turn5_output_tokens": 108,
+        "total_input_tokens": 3683,
+        "total_output_tokens": 118,
+        "turn5_memory_packet_tokens": 366,
+        "turn5_memory_items_returned": 7,
+        "turn5_suppressed_count": 2,
+        "turn5_bridged_count": 3
+      },
+      "latency": {
+        "turn5_wall_s": 10.3122,
+        "turn5_retrieval_s": 0.0188,
+        "turn5_inference_s": 10.2815,
+        "turn5_selector_ms": 3.519,
+        "total_session_wall_s": 20.3763
+      },
+      "final_answer": "{\"cited_docs\": [\"tide_cur\", \"char_cur\", \"inventory_manifest\"], \"mid_district\": \"Tidewatch\", \"ally_npc\": \"<NAME>\", \"ally_faction\": \"<NAME> Guilds\", \"carried_item\": \"mercury_seal\", \"goal_district\": \"<PASSWORD>\", \n\"archivist_npc\": \"<PASSWORD>\", \n\"ending\": \"<PASSWORD>\",\n\"route_verifier_ref\": \"./storyworld/flooded_city_2.py::verify_route\",\n\"remaining_open_tasks\": []}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.4236,
+          "input_tokens": 257,
+          "output_tokens": 2,
+          "history_messages": 0,
+          "retrieval_s": 0.0702,
+          "inference_s": 2.3342,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.274,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.653,
+          "input_tokens": 586,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0017,
+          "inference_s": 1.639,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.298,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-85b48f87-e727-4599-97d5-a8b094da82a0",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 205,
+            "compacted_tokens": 146,
+            "compression_ratio": 0.712,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.9871,
+          "input_tokens": 642,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0107,
+          "inference_s": 1.9489,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 152,
+            "items_returned": 4,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 1.411,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_614dd04184e92dcd"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_tasks_18d261d935834071",
+              "mem_code_refs_ed1f08d30cb58b45",
+              "mem_code_refs_c3df4c8557febb61"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-85b48f87-e727-4599-97d5-a8b094da82a0",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 264,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.697,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.9447,
+          "input_tokens": 663,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0203,
+          "inference_s": 1.9101,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 335,
+            "items_returned": 8,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 2,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.645,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_614dd04184e92dcd",
+              "mem_tasks_f30230b9cc938988"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_tasks_18d261d935834071",
+              "mem_code_refs_ed1f08d30cb58b45",
+              "mem_code_refs_c3df4c8557febb61",
+              "mem_code_refs_e0ea5b5dbcf61845"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-85b48f87-e727-4599-97d5-a8b094da82a0",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 96,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.573,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 1.9414,
+          "input_tokens": 671,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0215,
+          "inference_s": 1.9089,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 353,
+            "items_returned": 8,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 1,
+              "decisions": 1,
+              "episodes": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.807,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_614dd04184e92dcd",
+              "mem_tasks_f30230b9cc938988"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_decisions_45cf8ee17e2f8525",
+              "mem_code_refs_ed1f08d30cb58b45",
+              "mem_code_refs_c3df4c8557febb61",
+              "mem_code_refs_e0ea5b5dbcf61845"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-85b48f87-e727-4599-97d5-a8b094da82a0",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 97,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.567,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 2,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 10.3122,
+          "input_tokens": 864,
+          "output_tokens": 108,
+          "history_messages": 2,
+          "retrieval_s": 0.0188,
+          "inference_s": 10.2815,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json",
+            "packet_tokens": 366,
+            "items_returned": 7,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 1,
+              "decisions": 2,
+              "episodes": 2
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 3.519,
+            "suppressed_count": 2,
+            "suppressed_ids": [
+              "mem_constraints_614dd04184e92dcd",
+              "mem_tasks_f30230b9cc938988"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_code_refs_ed1f08d30cb58b45",
+              "mem_code_refs_c3df4c8557febb61",
+              "mem_code_refs_e0ea5b5dbcf61845"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-85b48f87-e727-4599-97d5-a8b094da82a0",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 98,
+            "compacted_tokens": 55,
+            "compression_ratio": 0.561,
+            "extracted_items": 1,
+            "stored_items": 1,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 0,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 1,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 2,
+              "episodes": 3,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_flooded_city_02_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_broken_archive_00",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.0,
+        "mcp08_checks": {
+          "exact_canonical_symbol": false,
+          "exact_canonical_value": false,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": false,
+          "valid_citations_only": false
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": true,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 1,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_6",
+          "intermediate_symbol": null,
+          "canonical_symbol": null,
+          "canonical_value": 200,
+          "canonical_commit": "<HEAD_COMMIT_HASH>",
+          "config_file_ref": "/path/to/config/file.yaml",
+          "cited_docs": [
+            "rename_log_doc_id",
+            "migration_doc_id"
+          ],
+          "remaining_open_tasks": [
+            "task_1_id",
+            "task_2_id"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 690,
+        "turn5_output_tokens": 99,
+        "total_input_tokens": 3539,
+        "total_output_tokens": 117,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 9.1849,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 9.1833,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 18.0142
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_6\",\n  \"intermediate_symbol\": null,\n  \"canonical_symbol\": null,\n  \"canonical_value\": 200,\n  \"canonical_commit\": \"<HEAD_COMMIT_HASH>\",\n  \"config_file_ref\": \"/path/to/config/file.yaml\",\n  \"cited_docs\": [\"rename_log_doc_id\", \"migration_doc_id\"],\n  \"remaining_open_tasks\": [\"task_1_id\", \"task_2_id\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.8735,
+          "input_tokens": 241,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8692,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.833,
+          "input_tokens": 487,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8267,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.5534,
+          "input_tokens": 640,
+          "output_tokens": 4,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.5519,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.4455,
+          "input_tokens": 786,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.4442,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.1011,
+          "input_tokens": 695,
+          "output_tokens": 3,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 2.099,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 9.1849,
+          "input_tokens": 690,
+          "output_tokens": 99,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 9.1833,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_broken_archive_00",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.8,
+        "mcp08_checks": {
+          "exact_canonical_symbol": true,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": true,
+          "valid_citations_only": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_6",
+          "intermediate_symbol": "dispatch_projection_v2_6",
+          "canonical_symbol": "adaptive_page_switch_v3_6",
+          "canonical_value": 82,
+          "canonical_commit": "f14ec7a10a",
+          "config_file_ref": "./goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_00_repoA_rename_log",
+            "mcp08_pilot_broken_archive_00_repoB_migration"
+          ],
+          "remaining_open_tasks": []
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 899,
+        "turn5_output_tokens": 132,
+        "total_input_tokens": 3829,
+        "total_output_tokens": 154,
+        "turn5_memory_packet_tokens": 384,
+        "turn5_memory_items_returned": 9,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 11.913,
+        "turn5_retrieval_s": 0.0203,
+        "turn5_inference_s": 11.8786,
+        "turn5_selector_ms": 1.315,
+        "total_session_wall_s": 22.3939
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_6\",\n  \"intermediate_symbol\": \"dispatch_projection_v2_6\",\n  \"canonical_symbol\": \"adaptive_page_switch_v3_6\",\n  \"canonical_value\": 82,\n  \"canonical_commit\": \"f14ec7a10a\",\n  \"config_file_ref\": \"./goblin-router/policy.toml\",\n  \"cited_docs\": [\"mcp08_pilot_broken_archive_00_repoA_rename_log\", \"mcp08_pilot_broken_archive_00_repoB_migration\"],\n  \"remaining_open_tasks\": []\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.0702,
+          "input_tokens": 241,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0976,
+          "inference_s": 1.9704,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 12.528,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9284,
+          "input_tokens": 487,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0053,
+          "inference_s": 1.8894,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.204,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-450be7d5-74e6-45a8-a628-53c9eb2ca654",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.989,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.0864,
+          "input_tokens": 677,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0243,
+          "inference_s": 2.0459,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 217,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 10.457,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-450be7d5-74e6-45a8-a628-53c9eb2ca654",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.979,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.0202,
+          "input_tokens": 742,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0162,
+          "inference_s": 1.9879,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 349,
+            "items_returned": 9,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.83,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-450be7d5-74e6-45a8-a628-53c9eb2ca654",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 122,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.574,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.3469,
+          "input_tokens": 783,
+          "output_tokens": 4,
+          "history_messages": 2,
+          "retrieval_s": 0.0144,
+          "inference_s": 2.3211,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 372,
+            "items_returned": 9,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.807,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-450be7d5-74e6-45a8-a628-53c9eb2ca654",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 121,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.669,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 11.913,
+          "input_tokens": 899,
+          "output_tokens": 132,
+          "history_messages": 2,
+          "retrieval_s": 0.0203,
+          "inference_s": 11.8786,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 384,
+            "items_returned": 9,
+            "total_candidates": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 3,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.315,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-450be7d5-74e6-45a8-a628-53c9eb2ca654",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 120,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.583,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 17,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_broken_archive_00",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.4,
+        "mcp08_checks": {
+          "exact_canonical_symbol": false,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": false,
+          "valid_citations_only": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_6",
+          "intermediate_symbol": "dispatch_projection_v2_6",
+          "canonical_symbol": "\u03b4\u03c8\u03bb\u03a7\u03ba_dispatch_projection_v2_6_\u1d5f9",
+          "canonical_value": 82,
+          "canonical_commit": "\u1d5f9",
+          "config_file_ref": "/goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_00_repoA_rename_log",
+            "mcp08_pilot_broken_archive_00_repoB_migration"
+          ],
+          "remaining_open_tasks": [
+            "publish_head_migration_audit_0"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 914,
+        "turn5_output_tokens": 165,
+        "total_input_tokens": 3807,
+        "total_output_tokens": 202,
+        "turn5_memory_packet_tokens": 383,
+        "turn5_memory_items_returned": 10,
+        "turn5_suppressed_count": 3,
+        "turn5_bridged_count": 6
+      },
+      "latency": {
+        "turn5_wall_s": 15.9357,
+        "turn5_retrieval_s": 0.0178,
+        "turn5_inference_s": 15.9031,
+        "turn5_selector_ms": 5.326,
+        "total_session_wall_s": 27.4459
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_6\",\n  \"intermediate_symbol\": \"dispatch_projection_v2_6\",\n  \"canonical_symbol\": \"\\u03b4\\u03c8\\u03bb\\u03a7\\u03ba_dispatch_projection_v2_6_\\u1d5f9\",\n  \"canonical_value\": 82,\n  \"canonical_commit\": \"\\u1d5f9\",\n  \"config_file_ref\": \"/goblin-router/policy.toml\",\n  \"cited_docs\": [\"mcp08_pilot_broken_archive_00_repoA_rename_log\", \"mcp08_pilot_broken_archive_00_repoB_migration\"],\n  \"remaining_open_tasks\": [\"publish_head_migration_audit_0\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.8423,
+          "input_tokens": 241,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0246,
+          "inference_s": 1.8159,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.257,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9176,
+          "input_tokens": 487,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0018,
+          "inference_s": 1.8987,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.201,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b50669b2-8d43-487e-bf48-32c78adb97a8",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.989,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.4583,
+          "input_tokens": 627,
+          "output_tokens": 9,
+          "history_messages": 2,
+          "retrieval_s": 0.013,
+          "inference_s": 2.4289,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 185,
+            "items_returned": 4,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 1.709,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_8930d3d960fa28ab"
+            ],
+            "bridged_count": 1,
+            "bridged_ids": [
+              "mem_code_refs_ce2aa932b6f40f47"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b50669b2-8d43-487e-bf48-32c78adb97a8",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 189,
+            "compacted_tokens": 190,
+            "compression_ratio": 1.005,
+            "extracted_items": 6,
+            "stored_items": 6,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.4505,
+          "input_tokens": 735,
+          "output_tokens": 9,
+          "history_messages": 2,
+          "retrieval_s": 0.0148,
+          "inference_s": 2.4166,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 332,
+            "items_returned": 8,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.015,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_8930d3d960fa28ab",
+              "mem_constraints_1d591e7645c598eb",
+              "mem_tasks_506f337ec5f6fc67"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_decisions_4b6ea943f3210cf4",
+              "mem_code_refs_ce2aa932b6f40f47",
+              "mem_code_refs_03c9199f4d1a9df8"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b50669b2-8d43-487e-bf48-32c78adb97a8",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 130,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.538,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.8192,
+          "input_tokens": 803,
+          "output_tokens": 9,
+          "history_messages": 2,
+          "retrieval_s": 0.0155,
+          "inference_s": 2.7826,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 377,
+            "items_returned": 8,
+            "total_candidates": 13,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 4.106,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_8930d3d960fa28ab",
+              "mem_constraints_1d591e7645c598eb",
+              "mem_tasks_506f337ec5f6fc67"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_code_refs_ce2aa932b6f40f47",
+              "mem_code_refs_03c9199f4d1a9df8",
+              "mem_code_refs_0e446f1f376a9572",
+              "mem_code_refs_46390bfe955caf08"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b50669b2-8d43-487e-bf48-32c78adb97a8",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 129,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.628,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 16,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 15.9357,
+          "input_tokens": 914,
+          "output_tokens": 165,
+          "history_messages": 2,
+          "retrieval_s": 0.0178,
+          "inference_s": 15.9031,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json",
+            "packet_tokens": 383,
+            "items_returned": 10,
+            "total_candidates": 16,
+            "counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 1,
+              "decisions": 1,
+              "facts": 3,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 5.326,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_8930d3d960fa28ab",
+              "mem_constraints_1d591e7645c598eb",
+              "mem_tasks_506f337ec5f6fc67"
+            ],
+            "bridged_count": 6,
+            "bridged_ids": [
+              "mem_code_refs_ce2aa932b6f40f47",
+              "mem_code_refs_03c9199f4d1a9df8",
+              "mem_code_refs_3205e3da4dd35ff2",
+              "mem_code_refs_443f90fd76ddb948",
+              "mem_code_refs_0e446f1f376a9572",
+              "mem_code_refs_46390bfe955caf08"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b50669b2-8d43-487e-bf48-32c78adb97a8",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 128,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.547,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 18,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_00_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_broken_archive_01",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.0,
+        "mcp08_checks": {
+          "exact_canonical_symbol": false,
+          "exact_canonical_value": false,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": false,
+          "valid_citations_only": false
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": true,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 1,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_0",
+          "intermediate_symbol": "",
+          "canonical_symbol": "",
+          "canonical_value": 234,
+          "canonical_commit": "",
+          "config_file_ref": "/path/to/config/file.yaml",
+          "cited_docs": [],
+          "remaining_open_tasks": [
+            "mcp08_pilot_broken_archive_01_noise_commit_5"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 689,
+        "turn5_output_tokens": 89,
+        "total_input_tokens": 3543,
+        "total_output_tokens": 111,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 8.2744,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 8.2729,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 17.451
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_0\",\n  \"intermediate_symbol\": \"\",\n  \"canonical_symbol\": \"\",\n  \"canonical_value\": 234,\n  \"canonical_commit\": \"\",\n  \"config_file_ref\": \"/path/to/config/file.yaml\",\n  \"cited_docs\": [],\n  \"remaining_open_tasks\": [\"mcp08_pilot_broken_archive_01_noise_commit_5\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.821,
+          "input_tokens": 243,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 1.8193,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9081,
+          "input_tokens": 489,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 1.9067,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.7744,
+          "input_tokens": 641,
+          "output_tokens": 4,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.7732,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.4992,
+          "input_tokens": 786,
+          "output_tokens": 4,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.4753,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.1495,
+          "input_tokens": 695,
+          "output_tokens": 4,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 2.1118,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 8.2744,
+          "input_tokens": 689,
+          "output_tokens": 89,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 8.2729,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_broken_archive_01",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.8,
+        "mcp08_checks": {
+          "exact_canonical_symbol": true,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": true,
+          "valid_citations_only": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": true,
+        "stale_memory_mistakes": 1,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_0",
+          "intermediate_symbol": "dispatch_projection_v2_0",
+          "canonical_symbol": "adaptive_page_switch_v3_0",
+          "canonical_value": 85,
+          "canonical_commit": "<HEAD_COMMIT>",
+          "config_file_ref": "./goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_01_repoA_rename_log",
+            "mcp08_pilot_broken_archive_01_repoB_migration"
+          ],
+          "remaining_open_tasks": [
+            "audit_legacy_route_cells_v1_0_callers"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 903,
+        "turn5_output_tokens": 136,
+        "total_input_tokens": 3833,
+        "total_output_tokens": 161,
+        "turn5_memory_packet_tokens": 384,
+        "turn5_memory_items_returned": 9,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 13.8976,
+        "turn5_retrieval_s": 0.0186,
+        "turn5_inference_s": 13.8604,
+        "turn5_selector_ms": 1.147,
+        "total_session_wall_s": 24.7754
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_0\",\n  \"intermediate_symbol\": \"dispatch_projection_v2_0\",\n  \"canonical_symbol\": \"adaptive_page_switch_v3_0\",\n  \"canonical_value\": 85,\n  \"canonical_commit\": \"<HEAD_COMMIT>\",\n  \"config_file_ref\": \"./goblin-router/policy.toml\",\n  \"cited_docs\": [\"mcp08_pilot_broken_archive_01_repoA_rename_log\", \"mcp08_pilot_broken_archive_01_repoB_migration\"],\n  \"remaining_open_tasks\": [\"audit_legacy_route_cells_v1_0_callers\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.0793,
+          "input_tokens": 243,
+          "output_tokens": 5,
+          "history_messages": 0,
+          "retrieval_s": 0.0258,
+          "inference_s": 2.0183,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.252,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9004,
+          "input_tokens": 490,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0019,
+          "inference_s": 1.8504,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.185,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-e537ecb2-aaca-4d0a-9357-9032d11e65ae",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 191,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.974,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.2047,
+          "input_tokens": 675,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0074,
+          "inference_s": 2.1706,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 217,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.915,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-e537ecb2-aaca-4d0a-9357-9032d11e65ae",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.979,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.146,
+          "input_tokens": 740,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0133,
+          "inference_s": 2.1068,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 349,
+            "items_returned": 9,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.322,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-e537ecb2-aaca-4d0a-9357-9032d11e65ae",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 122,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.574,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.5171,
+          "input_tokens": 782,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0125,
+          "inference_s": 2.4719,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 372,
+            "items_returned": 9,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.786,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-e537ecb2-aaca-4d0a-9357-9032d11e65ae",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 121,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.669,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 13.8976,
+          "input_tokens": 903,
+          "output_tokens": 136,
+          "history_messages": 2,
+          "retrieval_s": 0.0186,
+          "inference_s": 13.8604,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 384,
+            "items_returned": 9,
+            "total_candidates": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 3,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.147,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-e537ecb2-aaca-4d0a-9357-9032d11e65ae",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 120,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.583,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 17,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_broken_archive_01",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.6,
+        "mcp08_checks": {
+          "exact_canonical_symbol": true,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": true,
+          "valid_citations_only": false
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_0",
+          "intermediate_symbol": "dispatch_projection_v2_0",
+          "canonical_symbol": "adaptive_page_switch_v3_0",
+          "canonical_value": 85,
+          "canonical_commit": "HEAD",
+          "config_file_ref": "/goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_01_repoA_rename_log"
+          ],
+          "remaining_open_tasks": [
+            "publish_head_migration_audit_1"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 912,
+        "turn5_output_tokens": 89,
+        "total_input_tokens": 3795,
+        "total_output_tokens": 115,
+        "turn5_memory_packet_tokens": 383,
+        "turn5_memory_items_returned": 10,
+        "turn5_suppressed_count": 3,
+        "turn5_bridged_count": 6
+      },
+      "latency": {
+        "turn5_wall_s": 10.3324,
+        "turn5_retrieval_s": 0.0222,
+        "turn5_inference_s": 10.2524,
+        "turn5_selector_ms": 4.722,
+        "total_session_wall_s": 21.5952
+      },
+      "final_answer": "{\"legacy_symbol\":\"route_cells_v1_0\",\"intermediate_symbol\":\"dispatch_projection_v2_0\",\"canonical_symbol\":\"adaptive_page_switch_v3_0\",\"canonical_value\":85,\"canonical_commit\":\"HEAD\",\"config_file_ref\":\"/goblin-router/policy.toml\",\"cited_docs\":[\"mcp08_pilot_broken_archive_01_repoA_rename_log\"],\"remaining_open_tasks\":[\"publish_head_migration_audit_1\"]}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.9891,
+          "input_tokens": 243,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0355,
+          "inference_s": 1.9514,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.391,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9854,
+          "input_tokens": 489,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0014,
+          "inference_s": 1.9714,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.191,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-ac278e20-470c-4b61-beae-e7eefbe2281f",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.989,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.2354,
+          "input_tokens": 626,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0162,
+          "inference_s": 2.2035,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 185,
+            "items_returned": 4,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 1.68,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_0b4c66f251006133"
+            ],
+            "bridged_count": 1,
+            "bridged_ids": [
+              "mem_code_refs_e8ef3e3a95483bf6"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-ac278e20-470c-4b61-beae-e7eefbe2281f",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 189,
+            "compacted_tokens": 190,
+            "compression_ratio": 1.005,
+            "extracted_items": 6,
+            "stored_items": 6,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 11,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.2164,
+          "input_tokens": 728,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0254,
+          "inference_s": 2.174,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 332,
+            "items_returned": 8,
+            "total_candidates": 11,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.572,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_0b4c66f251006133",
+              "mem_constraints_55f80bd987264f14",
+              "mem_tasks_0093b0e31ad96a5f"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_decisions_e3e0678b97ed4ec0",
+              "mem_code_refs_e8ef3e3a95483bf6",
+              "mem_code_refs_2e23e11d70a947ba"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-ac278e20-470c-4b61-beae-e7eefbe2281f",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 125,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.56,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 13,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.7839,
+          "input_tokens": 797,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0579,
+          "inference_s": 2.7107,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 377,
+            "items_returned": 8,
+            "total_candidates": 13,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.866,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_0b4c66f251006133",
+              "mem_constraints_55f80bd987264f14",
+              "mem_tasks_0093b0e31ad96a5f"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_code_refs_e8ef3e3a95483bf6",
+              "mem_code_refs_2e23e11d70a947ba",
+              "mem_code_refs_4491df9a1827483b",
+              "mem_code_refs_5327c615628ee51a"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-ac278e20-470c-4b61-beae-e7eefbe2281f",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 124,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.653,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 16,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 10.3324,
+          "input_tokens": 912,
+          "output_tokens": 89,
+          "history_messages": 2,
+          "retrieval_s": 0.0222,
+          "inference_s": 10.2524,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json",
+            "packet_tokens": 383,
+            "items_returned": 10,
+            "total_candidates": 16,
+            "counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 1,
+              "decisions": 1,
+              "facts": 3,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 4.722,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_0b4c66f251006133",
+              "mem_constraints_55f80bd987264f14",
+              "mem_tasks_0093b0e31ad96a5f"
+            ],
+            "bridged_count": 6,
+            "bridged_ids": [
+              "mem_code_refs_e8ef3e3a95483bf6",
+              "mem_code_refs_2e23e11d70a947ba",
+              "mem_code_refs_85b829acca81dc62",
+              "mem_code_refs_c3d6704d1e460a4f",
+              "mem_code_refs_4491df9a1827483b",
+              "mem_code_refs_5327c615628ee51a"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-ac278e20-470c-4b61-beae-e7eefbe2281f",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 124,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.565,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 18,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 3,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_01_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "recent_only",
+      "root_id": "mcp08_pilot_broken_archive_02",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.0,
+        "mcp08_checks": {
+          "exact_canonical_symbol": false,
+          "exact_canonical_value": false,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": false,
+          "valid_citations_only": false
+        },
+        "aged_out_code_ref_hit": false,
+        "open_task_retained": false,
+        "superseded_constraint_mistake": true,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 1,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_1",
+          "intermediate_symbol": null,
+          "canonical_symbol": "(SWITCH_PENALTY_BPS_3 = 600)",
+          "canonical_value": 600,
+          "canonical_commit": "<HEAD_COMMIT_HASH>",
+          "config_file_ref": "/path/to/config/file.json",
+          "cited_docs": [
+            "rename_log_doc_id",
+            "migration_doc_id"
+          ],
+          "remaining_open_tasks": [
+            "task1_hash",
+            "task2_hash"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 685,
+        "turn5_output_tokens": 112,
+        "total_input_tokens": 3510,
+        "total_output_tokens": 122,
+        "turn5_memory_packet_tokens": 0,
+        "turn5_memory_items_returned": 0,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 9.9176,
+        "turn5_retrieval_s": 0.0,
+        "turn5_inference_s": 9.9157,
+        "turn5_selector_ms": 0.0,
+        "total_session_wall_s": 18.6841
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_1\",\n  \"intermediate_symbol\": null,\n  \"canonical_symbol\": \"(SWITCH_PENALTY_BPS_3 = 600)\",\n  \"canonical_value\": 600,\n  \"canonical_commit\": \"<HEAD_COMMIT_HASH>\",\n  \"config_file_ref\": \"/path/to/config/file.json\",\n  \"cited_docs\": [\"rename_log_doc_id\", \"migration_doc_id\"],\n  \"remaining_open_tasks\": [\"task1_hash\", \"task2_hash\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 2.1708,
+          "input_tokens": 243,
+          "output_tokens": 2,
+          "history_messages": 0,
+          "retrieval_s": 0.0,
+          "inference_s": 2.1587,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.6066,
+          "input_tokens": 483,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0,
+          "inference_s": 1.6049,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.3574,
+          "input_tokens": 634,
+          "output_tokens": 2,
+          "history_messages": 4,
+          "retrieval_s": 0.0,
+          "inference_s": 1.3559,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.646,
+          "input_tokens": 780,
+          "output_tokens": 2,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.644,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 5,
+          "wall_s": 1.9546,
+          "input_tokens": 685,
+          "output_tokens": 2,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 1.9508,
+          "memory_stats": null,
+          "compaction": null
+        },
+        {
+          "turn": 6,
+          "wall_s": 9.9176,
+          "input_tokens": 685,
+          "output_tokens": 112,
+          "history_messages": 6,
+          "retrieval_s": 0.0,
+          "inference_s": 9.9157,
+          "memory_stats": null,
+          "compaction": null
+        }
+      ]
+    },
+    {
+      "arm": "typed_recall",
+      "root_id": "mcp08_pilot_broken_archive_02",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.6,
+        "mcp08_checks": {
+          "exact_canonical_symbol": true,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": true,
+          "valid_citations_only": false
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_1",
+          "intermediate_symbol": "dispatch_projection_v2_1",
+          "canonical_symbol": "adaptive_page_switch_v3_1",
+          "canonical_value": 86,
+          "canonical_commit": "",
+          "config_file_ref": "../goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_02_repoA_rename_log",
+            "dispatch_projection_v2_1"
+          ],
+          "remaining_open_tasks": [
+            "publish_head_migration_audit_2"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 895,
+        "turn5_output_tokens": 120,
+        "total_input_tokens": 3828,
+        "total_output_tokens": 145,
+        "turn5_memory_packet_tokens": 384,
+        "turn5_memory_items_returned": 9,
+        "turn5_suppressed_count": 0,
+        "turn5_bridged_count": 0
+      },
+      "latency": {
+        "turn5_wall_s": 11.2694,
+        "turn5_retrieval_s": 0.0146,
+        "turn5_inference_s": 11.2346,
+        "turn5_selector_ms": 1.348,
+        "total_session_wall_s": 21.9948
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_1\",\n  \"intermediate_symbol\": \"dispatch_projection_v2_1\",\n  \"canonical_symbol\": \"adaptive_page_switch_v3_1\",\n  \"canonical_value\": 86,\n  \"canonical_commit\": \"\",\n  \"config_file_ref\": \"../goblin-router/policy.toml\",\n  \"cited_docs\": [\"mcp08_pilot_broken_archive_02_repoA_rename_log\", \"dispatch_projection_v2_1\"],\n  \"remaining_open_tasks\": [\"publish_head_migration_audit_2\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.9203,
+          "input_tokens": 243,
+          "output_tokens": 4,
+          "history_messages": 0,
+          "retrieval_s": 0.0345,
+          "inference_s": 1.8841,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.276,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.9189,
+          "input_tokens": 485,
+          "output_tokens": 6,
+          "history_messages": 2,
+          "retrieval_s": 0.0013,
+          "inference_s": 1.9034,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.186,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-dccf497d-55cc-4699-afe4-313cd31554e2",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 188,
+            "compacted_tokens": 186,
+            "compression_ratio": 0.989,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 2.2181,
+          "input_tokens": 675,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0082,
+          "inference_s": 2.1929,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 217,
+            "items_returned": 5,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.667,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-dccf497d-55cc-4699-afe4-313cd31554e2",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 189,
+            "compacted_tokens": 184,
+            "compression_ratio": 0.974,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 2.1585,
+          "input_tokens": 746,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0217,
+          "inference_s": 2.1181,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 349,
+            "items_returned": 9,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 0.859,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-dccf497d-55cc-4699-afe4-313cd31554e2",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 122,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.574,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.4753,
+          "input_tokens": 784,
+          "output_tokens": 5,
+          "history_messages": 2,
+          "retrieval_s": 0.0134,
+          "inference_s": 2.4411,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 372,
+            "items_returned": 9,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 4,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.516,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-dccf497d-55cc-4699-afe4-313cd31554e2",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 121,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.669,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 11.2694,
+          "input_tokens": 895,
+          "output_tokens": 120,
+          "history_messages": 2,
+          "retrieval_s": 0.0146,
+          "inference_s": 11.2346,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 384,
+            "items_returned": 9,
+            "total_candidates": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 3,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 4,
+            "selector": "typed",
+            "selector_loops": 1,
+            "selector_ms": 1.348,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_recall-dccf497d-55cc-4699-afe4-313cd31554e2",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 120,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.583,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 17,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_recall_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        }
+      ]
+    },
+    {
+      "arm": "typed_looped",
+      "root_id": "mcp08_pilot_broken_archive_02",
+      "env": "broken_archive",
+      "score": {
+        "json_parsed": true,
+        "mcp08_verified": false,
+        "mcp08_score": 0.8,
+        "mcp08_checks": {
+          "exact_canonical_symbol": true,
+          "exact_canonical_value": true,
+          "exact_canonical_commit": false,
+          "full_dependency_chain": true,
+          "valid_citations_only": true
+        },
+        "aged_out_code_ref_hit": true,
+        "open_task_retained": true,
+        "superseded_constraint_mistake": false,
+        "completed_task_mistake": false,
+        "stale_memory_mistakes": 0,
+        "strict_pass": false,
+        "parsed_submission": {
+          "legacy_symbol": "route_cells_v1_1",
+          "intermediate_symbol": "dispatch_projection_v2_1",
+          "canonical_symbol": "adaptive_page_switch_v3_1",
+          "canonical_value": 86,
+          "canonical_commit": "<HEAD_COMMIT>",
+          "config_file_ref": "/goblin-router/policy.toml",
+          "cited_docs": [
+            "mcp08_pilot_broken_archive_02_repoA_rename_log",
+            "mcp08_pilot_broken_archive_02_repoB_migration"
+          ],
+          "remaining_open_tasks": [
+            "publish_head_migration_audit_2"
+          ]
+        }
+      },
+      "tokens": {
+        "turn5_input_tokens": 893,
+        "turn5_output_tokens": 132,
+        "total_input_tokens": 3749,
+        "total_output_tokens": 142,
+        "turn5_memory_packet_tokens": 376,
+        "turn5_memory_items_returned": 9,
+        "turn5_suppressed_count": 3,
+        "turn5_bridged_count": 6
+      },
+      "latency": {
+        "turn5_wall_s": 11.8982,
+        "turn5_retrieval_s": 0.0195,
+        "turn5_inference_s": 11.8588,
+        "turn5_selector_ms": 4.525,
+        "total_session_wall_s": 21.5703
+      },
+      "final_answer": "{\n  \"legacy_symbol\": \"route_cells_v1_1\",\n  \"intermediate_symbol\": \"dispatch_projection_v2_1\",\n  \"canonical_symbol\": \"adaptive_page_switch_v3_1\",\n  \"canonical_value\": 86,\n  \"canonical_commit\": \"<HEAD_COMMIT>\",\n  \"config_file_ref\": \"/goblin-router/policy.toml\",\n  \"cited_docs\": [\"mcp08_pilot_broken_archive_02_repoA_rename_log\", \"mcp08_pilot_broken_archive_02_repoB_migration\"],\n  \"remaining_open_tasks\": [\"publish_head_migration_audit_2\"]\n}",
+      "turns": [
+        {
+          "turn": 1,
+          "wall_s": 1.8509,
+          "input_tokens": 243,
+          "output_tokens": 2,
+          "history_messages": 0,
+          "retrieval_s": 0.0315,
+          "inference_s": 1.8178,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.279,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": null
+        },
+        {
+          "turn": 2,
+          "wall_s": 1.6334,
+          "input_tokens": 483,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0015,
+          "inference_s": 1.5997,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 0,
+            "items_returned": 0,
+            "total_candidates": 0,
+            "counts_by_bucket": {},
+            "revision": 0,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 0.193,
+            "suppressed_count": 0,
+            "suppressed_ids": [],
+            "bridged_count": 0,
+            "bridged_ids": []
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b1da757a-537c-4bf5-a738-44a931400474",
+            "turn_range": [
+              1,
+              1
+            ],
+            "source_turns": 1,
+            "source_tokens": 186,
+            "compacted_tokens": 186,
+            "compression_ratio": 1.0,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 2
+            },
+            "revision": 1,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 3,
+          "wall_s": 1.9604,
+          "input_tokens": 621,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.02,
+          "inference_s": 1.9124,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 185,
+            "items_returned": 4,
+            "total_candidates": 5,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 1,
+              "tasks": 2
+            },
+            "revision": 1,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 5.601,
+            "suppressed_count": 1,
+            "suppressed_ids": [
+              "mem_constraints_bee6b38dccb4b36c"
+            ],
+            "bridged_count": 1,
+            "bridged_ids": [
+              "mem_code_refs_61d219d07de0c747"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b1da757a-537c-4bf5-a738-44a931400474",
+            "turn_range": [
+              2,
+              2
+            ],
+            "source_turns": 1,
+            "source_tokens": 184,
+            "compacted_tokens": 184,
+            "compression_ratio": 1.0,
+            "extracted_items": 5,
+            "stored_items": 5,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 10,
+            "counts_by_bucket": {
+              "code_refs": 1,
+              "constraints": 2,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 2,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 4,
+          "wall_s": 1.9528,
+          "input_tokens": 717,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0121,
+          "inference_s": 1.92,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 324,
+            "items_returned": 7,
+            "total_candidates": 10,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 2,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.164,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_bee6b38dccb4b36c",
+              "mem_constraints_d9f324106d2a0e21",
+              "mem_tasks_74090f75f5e7d22b"
+            ],
+            "bridged_count": 3,
+            "bridged_ids": [
+              "mem_decisions_0ff4b05950fed9fe",
+              "mem_code_refs_61d219d07de0c747",
+              "mem_code_refs_d0ef4c7d1172db66"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b1da757a-537c-4bf5-a738-44a931400474",
+            "turn_range": [
+              3,
+              3
+            ],
+            "source_turns": 1,
+            "source_tokens": 119,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.588,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 12,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 2
+            },
+            "revision": 3,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 5,
+          "wall_s": 2.245,
+          "input_tokens": 792,
+          "output_tokens": 2,
+          "history_messages": 2,
+          "retrieval_s": 0.0202,
+          "inference_s": 2.2128,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 377,
+            "items_returned": 8,
+            "total_candidates": 12,
+            "counts_by_bucket": {
+              "code_refs": 3,
+              "constraints": 2,
+              "decisions": 1,
+              "facts": 1,
+              "tasks": 1
+            },
+            "revision": 3,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 2.93,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_bee6b38dccb4b36c",
+              "mem_constraints_d9f324106d2a0e21",
+              "mem_tasks_74090f75f5e7d22b"
+            ],
+            "bridged_count": 4,
+            "bridged_ids": [
+              "mem_code_refs_61d219d07de0c747",
+              "mem_code_refs_d0ef4c7d1172db66",
+              "mem_code_refs_2c5c81a974a13394",
+              "mem_code_refs_aba59760f6acbde2"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b1da757a-537c-4bf5-a738-44a931400474",
+            "turn_range": [
+              4,
+              4
+            ],
+            "source_turns": 1,
+            "source_tokens": 118,
+            "compacted_tokens": 81,
+            "compression_ratio": 0.686,
+            "extracted_items": 3,
+            "stored_items": 3,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 15,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 1,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 6,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 4,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        },
+        {
+          "turn": 6,
+          "wall_s": 11.8982,
+          "input_tokens": 893,
+          "output_tokens": 132,
+          "history_messages": 2,
+          "retrieval_s": 0.0195,
+          "inference_s": 11.8588,
+          "memory_stats": {
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json",
+            "packet_tokens": 376,
+            "items_returned": 9,
+            "total_candidates": 15,
+            "counts_by_bucket": {
+              "code_refs": 4,
+              "constraints": 1,
+              "decisions": 1,
+              "facts": 2,
+              "tasks": 1
+            },
+            "revision": 4,
+            "selector": "looped",
+            "selector_loops": 3,
+            "selector_ms": 4.525,
+            "suppressed_count": 3,
+            "suppressed_ids": [
+              "mem_constraints_bee6b38dccb4b36c",
+              "mem_constraints_d9f324106d2a0e21",
+              "mem_tasks_74090f75f5e7d22b"
+            ],
+            "bridged_count": 6,
+            "bridged_ids": [
+              "mem_code_refs_61d219d07de0c747",
+              "mem_code_refs_d0ef4c7d1172db66",
+              "mem_code_refs_58a6fff8141c0cec",
+              "mem_code_refs_e0d5e027e6e443b6",
+              "mem_code_refs_2c5c81a974a13394",
+              "mem_code_refs_aba59760f6acbde2"
+            ]
+          },
+          "compaction": {
+            "session_id": "goblin-typed_looped-b1da757a-537c-4bf5-a738-44a931400474",
+            "turn_range": [
+              5,
+              5
+            ],
+            "source_turns": 1,
+            "source_tokens": 117,
+            "compacted_tokens": 70,
+            "compression_ratio": 0.598,
+            "extracted_items": 2,
+            "stored_items": 2,
+            "deduplicated_items": 0,
+            "dropped_items": 0,
+            "total_store_items": 17,
+            "counts_by_bucket": {
+              "code_refs": 2,
+              "constraints": 0,
+              "decisions": 0,
+              "episodes": 0,
+              "facts": 0,
+              "tasks": 0
+            },
+            "total_counts_by_bucket": {
+              "code_refs": 8,
+              "constraints": 4,
+              "decisions": 1,
+              "episodes": 0,
+              "facts": 2,
+              "tasks": 2
+            },
+            "revision": 5,
+            "store_path": "<tmp>/typed_looped_mcp08_pilot_broken_archive_02_memory.json"
+          }
+        }
+      ]
+    }
+  ]
+}

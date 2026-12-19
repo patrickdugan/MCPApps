@@ -82,7 +82,13 @@ Set `MCP03_ROUTER_CHECKPOINT` in the goblin server's environment to swap the BM2
 
 # End-to-end compaction smoke test (direct MCP server, CLI compaction, and ACP overflow + recall)
 python apps/pocket-goblin/ci_compaction_smoke.py apps/pocket-goblin/target/debug/goblin-gdk
+
+# Live MCP-08A 3-arm ACP benchmark (recent_only vs typed_recall vs experimental --memory-selector looped)
+python apps/pocket-goblin/mcp08_acp_memory_eval.py --binary apps/pocket-goblin/target/debug/goblin-gdk \
+    --base-url http://127.0.0.1:8091/v1/ --model qwen2.5-it:3b --split pilot --roots-per-env 3
 ```
+
+**Recall selector policy:** `--memory-selector typed` is the default shipped recall mode (single-pass lexical + bucket priority + salience + recency, strict rendered-byte token cap). `--memory-selector looped --selector-loops 3` is an opt-in experimental recurrent working-set selector that adds pairwise temporal supersession/completed-task inhibition and multi-hop entity bridging. See [ACP_MEMORY_EVAL_NPU.md](../../experiments/mcp08-context-economics/ACP_MEMORY_EVAL_NPU.md) for the live XDNA2 NPU Goose ACP evaluation.
 
 [`ci_acp_smoke.py`](ci_acp_smoke.py) checks the whole contract end to end. It sends OpenAB's frames to the binary, uses a scripted OpenAI-compatible endpoint, and runs four turns on this repository, cancelling one of them during inference:
 
