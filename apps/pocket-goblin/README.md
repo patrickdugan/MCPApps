@@ -58,6 +58,10 @@ Set `MCP03_ROUTER_CHECKPOINT` in the goblin server's environment to swap the BM2
 
 ## Recent-context compaction into MCP
 
+For exact text after a turn leaves the prompt, see [the context handoff report](CONTEXT_HANDOFF.md).
+ACP clients can opt into a per-session RAM buffer with `--recall-bytes N` and page through
+completed prompts and answers with `session/read_turn`. The default is zero.
+
 `goblin-gdk` ships a built-in stdio MCP server (`2025-06-18`) and CLI workflow that extracts statements from recent conversation context, classifies and sorts them into six canonical buckets (`decisions`, `constraints`, `tasks`, `code_refs`, `facts`, `episodes`), deduplicates by deterministic content fingerprint, persists atomically to `--memory-store PATH`, and serves token-budgeted packets back over MCP:
 
 | MCP tool | Purpose |
