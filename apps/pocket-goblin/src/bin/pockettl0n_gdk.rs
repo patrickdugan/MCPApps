@@ -12,6 +12,7 @@
 //!   3. Incremental adaptive context expansion (8K -> 16K -> 32K -> 64K -> 100K) when the model
 //!      signals insufficient evidence or unverified citations, preserving pinned evidence prefix.
 //!   4. Structured JSON inference + retrieval receipts.
+//!   5. Optional bounded preflight repacking. See apps/pockettl0n/CONTEXT_HANDOFF.md.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -125,9 +126,14 @@ impl EffectHandler<ResearchSession, ResearchEffect> for ResearchRuntime {
 // ---- dedicated research-context GDK operation ----
 
 struct ResearchContextOperation {
-    snapshot: String,
-    packet: String,
-    pinned_count: usize,
+    system: String,
+}
+
+fn research_prompt(snapshot: &str, packet: &str, pinned: usize) -> String {
+    if packet.is_empty() {
+        return RESEARCH_SYSTEM_INSTRUCTIONS.to_owned();
+    }
+    format!("{RESEARCH_SYSTEM_INSTRUCTIONS}\n\nSnapshot: {snapshot} (pinned_prefix_chunks={pinned})\n\n{packet}")
 }
 
 #[async_trait]
@@ -141,20 +147,7 @@ impl Operation<ResearchSession, ResearchEffect> for ResearchContextOperation {
         _session: &ResearchSession,
         _conversation: &Conversation,
     ) -> Result<Vec<(String, String)>> {
-        let mut parts = vec![(
-            "pockettl0n_instructions".to_string(),
-            RESEARCH_SYSTEM_INSTRUCTIONS.to_string(),
-        )];
-        if !self.packet.is_empty() {
-            parts.push((
-                "untrusted_research_evidence_packet".to_string(),
-                format!(
-                    "Snapshot: {} (pinned_prefix_chunks={})\n\n{}",
-                    self.snapshot, self.pinned_count, self.packet
-                ),
-            ));
-        }
-        Ok(parts)
+        Ok(vec![("pockettl0n_instructions".to_owned(), self.system.clone())])
     }
 }
 
@@ -260,7 +253,9 @@ fn exact_rendered_preflight(
     max_input_override: Option<u64>,
     timeout_secs: u64,
 ) -> Result<PreflightResult> {
-    let reserves = output_reserve + reasoning_reserve + safety_margin;
+    let reserves = output_reserve.checked_add(reasoning_reserve)
+        .and_then(|n| n.checked_add(safety_margin))
+        .context("context reserve overflow")?;
     if reserves >= max_context {
         bail!("reserves ({reserves}) >= max_context ({max_context})");
     }
@@ -343,8 +338,7 @@ fn select_protected_citations(verifications: &[Value], max_protected: usize) -> 
     let mut out = Vec::new();
     for vr in verifications {
         let verified = vr["verified"].as_bool().unwrap_or(false);
-        let superseded = vr["is_superseded"].as_bool().unwrap_or(false);
-        if verified && !superseded {
+        if verified && vr["is_superseded"] == false {
             if let Some(cid) = vr["chunk_id"].as_str() {
                 let s = cid.to_string();
                 if !out.contains(&s) {
@@ -368,7 +362,7 @@ const USAGE: &str = "usage: pockettl0n-gdk --db CORPUS.db (--task TEXT | --task-
 [--mode lexical|dense|hybrid|graph] [--policy NAME] [--research-mode compact|standard|deep_research|full_synthesis] [--dual-loop] [--pin-id CHUNK_ID]... \
 [--export-brief PATH] [--question-id ID] [--allow-remote-endpoint] \
 [--initial-budget N] [--max-budget N] [--max-context N] \
-[--output-reserve N] [--reasoning-reserve N] [--safety-margin N] [--max-expansions N] \
+[--output-reserve N] [--reasoning-reserve N] [--safety-margin N] [--max-expansions N] [--max-repacks N] \
 [--repo FILTER] [--python PY] [--cwd DIR] [--no-context] [--skip-preflight] [--timeout-secs N]";
 
 fn research_mode_default_budget(research_mode: &str) -> Result<u64> {
@@ -419,6 +413,7 @@ struct Args {
     reasoning_reserve: u64,
     safety_margin: u64,
     max_expansions: u32,
+    max_repacks: usize,
     repo: Option<String>,
     python: String,
     cwd: String,
@@ -452,6 +447,7 @@ impl Default for Args {
             reasoning_reserve: 4096,
             safety_margin: 1024,
             max_expansions: 2,
+            max_repacks: 0,
             repo: None,
             python: "python".into(),
             cwd: ".".into(),
@@ -499,6 +495,7 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--reasoning-reserve" => args.reasoning_reserve = value()?.parse()?,
             "--safety-margin" => args.safety_margin = value()?.parse()?,
             "--max-expansions" => args.max_expansions = value()?.parse()?,
+            "--max-repacks" => args.max_repacks = value()?.parse()?,
             "--repo" => args.repo = Some(value()?),
             "--python" => args.python = value()?,
             "--cwd" => args.cwd = value()?,
@@ -511,6 +508,12 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
     }
     if !explicit_initial_budget {
         args.initial_budget = research_mode_default_budget(&args.research_mode)?;
+    }
+    if args.max_repacks > 8 || (args.max_repacks > 0 && (args.no_context || args.skip_preflight)) {
+        bail!("--max-repacks requires context, exact preflight and a limit of 0..=8");
+    }
+    if args.initial_budget == 0 || args.max_budget == 0 {
+        bail!("context budgets must be positive");
     }
     if !args.allow_remote_endpoint && !is_loopback_endpoint(&args.base_url) {
         bail!(
@@ -535,7 +538,8 @@ async fn run_gdk_inference(
     user_task: &str,
     provider: &Arc<OpenAiCompatibleProvider>,
 ) -> Result<(String, Vec<ProviderUsage>)> {
-    let max_out = (args.output_reserve + args.reasoning_reserve) as i32;
+    let max_out = args.output_reserve.checked_add(args.reasoning_reserve)
+        .and_then(|n| i32::try_from(n).ok()).context("invalid generation reserve")?;
     let model = ModelConfig::new(&args.model)
         .with_max_tokens(Some(max_out))
         .with_temperature(Some(0.0))
@@ -543,9 +547,7 @@ async fn run_gdk_inference(
     let machine = StateMachine::new(
         vec![
             Step::Operation(Arc::new(ResearchContextOperation {
-                snapshot: snapshot.to_string(),
-                packet: packet.to_string(),
-                pinned_count,
+                system: research_prompt(snapshot, packet, pinned_count),
             })),
             Step::Inference(Arc::new(InferenceRunner::new(provider.clone(), model))),
         ],
@@ -565,6 +567,117 @@ async fn run_gdk_inference(
     let answer = session.conversation.last().map(|m| m.as_concat_text()).unwrap_or_default();
     let usage = runtime.usage.into_inner().unwrap();
     Ok((answer, usage))
+}
+
+/// A smaller retrieval request is useful only if it remains above the last admitted budget.
+fn smaller_budget(rejected: u64, previous: u64) -> Option<u64> {
+    let gap = rejected.checked_sub(previous)?;
+    (gap > 1).then(|| previous + gap / 2)
+}
+
+fn packet_ids(packet: &Value, key: &str) -> Result<Vec<String>> {
+    packet[key].as_array().with_context(|| format!("missing {key}"))?
+        .iter().map(|item| item.as_str().map(str::to_owned).context("invalid packet id")).collect()
+}
+
+fn check_pins(packet: &Value, selected: &[String], required: &[String]) -> Result<()> {
+    for id in required {
+        let span_flag = packet["visible_spans"][id]["is_clipped"].as_bool();
+        let list = packet["clipped_ids"].as_array();
+        if span_flag.is_none() && list.is_none() {
+            bail!("missing clipping information for required evidence");
+        }
+        let clipped = span_flag == Some(true) || list.is_some_and(|ids| ids.iter().any(|item| item == id));
+        if !selected.contains(id) || clipped {
+            bail!("cannot fit required evidence without dropping or clipping a pinned chunk");
+        }
+    }
+    Ok(())
+}
+
+struct FittedPacket {
+    expanded: Value,
+    selected_ids: Vec<String>,
+    preserved_ids: Vec<String>,
+    budget: u64,
+    preflight: Option<PreflightResult>,
+    retrieval_seconds: f64,
+}
+
+// No model call in this loop. Only the packer may trim research evidence. A retry must
+// preserve the task, snapshot, session, verified citations and restored prefix.
+async fn fit_context(
+    args: &Args,
+    mcp: &mut McpClient,
+    snapshot: &str,
+    mut budget: u64,
+    previous: u64,
+    protected: &[String],
+    repacks: &mut Vec<Value>,
+) -> Result<FittedPacket> {
+    let mut keep = protected.to_vec();
+    let mut retrieval_seconds = 0.0;
+    loop {
+        let mut request = json!({
+            "snapshot": snapshot, "query": args.task, "session_id": args.session_id,
+            "mandatory_ids": args.mandatory_ids, "protected_ids": keep,
+            "initial_budget_tokens": budget, "max_budget_tokens": budget,
+            "mode": args.mode, "policy": args.policy, "research_mode": args.research_mode,
+            "dual_loop": args.dual_loop, "use_cache": true, "max_expansions": 0
+        });
+        if let Some(repo) = &args.repo {
+            request["repo"] = json!(repo);
+        }
+        let start = Instant::now();
+        let expanded = mcp.call_tool("expand_context", request).await?;
+        retrieval_seconds += start.elapsed().as_secs_f64();
+        if expanded["snapshot"] != snapshot {
+            bail!("expand_context snapshot mismatch");
+        }
+        let text = expanded["packet_text"].as_str().context("missing evidence packet")?;
+        let prefix = packet_ids(&expanded, "preserved_prefix_ids")?;
+        let selected = packet_ids(&expanded, "selected_ids")?;
+        check_pins(&expanded, &selected, &args.mandatory_ids)?;
+        if args.max_repacks > 0 {
+            if text.trim().is_empty() || selected.is_empty() {
+                bail!("no evidence remains in the bounded packet");
+            }
+            check_pins(&expanded, &selected, &keep)?;
+            check_pins(&expanded, &selected, &prefix)?;
+        }
+        let preflight = if args.skip_preflight {
+            None
+        } else {
+            let system = research_prompt(snapshot, text, prefix.len());
+            Some(exact_rendered_preflight(
+                &args.base_url, &system, &[], &args.task, args.max_context, args.output_reserve,
+                args.reasoning_reserve, args.safety_margin, Some(args.max_budget), args.timeout_secs,
+            )?)
+        };
+        let Some(pf) = preflight.as_ref().filter(|pf| !pf.fits) else {
+            return Ok(FittedPacket {
+                expanded, selected_ids: selected, preserved_ids: prefix, budget, preflight, retrieval_seconds,
+            });
+        };
+        let next = smaller_budget(budget, previous).filter(|_| repacks.len() < args.max_repacks);
+        let Some(next) = next else {
+            bail!(
+                "preflight rejected oversized rendered prompt ({} > max_input {}) at budget {} after {} repacks",
+                pf.rendered_prompt_tokens, pf.max_input_allowed, budget, repacks.len()
+            );
+        };
+        for id in prefix {
+            if !keep.contains(&id) && !args.mandatory_ids.contains(&id) {
+                keep.push(id);
+            }
+        }
+        repacks.push(json!({
+            "rejected_budget": budget, "next_budget": next,
+            "rendered_tokens": pf.rendered_prompt_tokens, "max_input": pf.max_input_allowed,
+            "protected_count": keep.len(), "mandatory_count": args.mandatory_ids.len(),
+        }));
+        budget = next;
+    }
 }
 
 #[tokio::main]
@@ -646,7 +759,10 @@ async fn main() -> Result<()> {
         .ok_or_else(|| anyhow!("corpus_status missing snapshot"))?
         .to_string();
 
-    let mut cur_budget = args.initial_budget;
+    let mut cur_budget = args.initial_budget.min(args.max_budget);
+    let mut previous_budget = 0;
+    let mut repacks = Vec::new();
+    let mut stop_reason = "complete";
     // PTL-03R 3-tier retention: explicit user-mandatory pins stay fixed; only verified
     // non-superseded citations are promoted to `protected_ids` (never auto-pinning all selected chunks).
     let mandatory_ids: Vec<String> = args.mandatory_ids.clone();
@@ -660,75 +776,20 @@ async fn main() -> Result<()> {
     let mut final_preflight: Option<PreflightResult> = None;
 
     for attempt in 0..=args.max_expansions {
-        let ret_start = Instant::now();
-        let mut expand_args = json!({
-            "snapshot": snapshot,
-            "query": args.task,
-            "session_id": args.session_id,
-            "mandatory_ids": mandatory_ids,
-            "protected_ids": protected_ids,
-            "initial_budget_tokens": cur_budget,
-            "max_budget_tokens": cur_budget,
-            "mode": args.mode,
-            "policy": args.policy,
-            "research_mode": args.research_mode,
-            "dual_loop": args.dual_loop,
-            "use_cache": true,
-            "max_expansions": 0
-        });
-        if let Some(ref r) = args.repo {
-            expand_args["repo"] = json!(r);
-        }
-        let expanded = mcp.call_tool("expand_context", expand_args).await?;
-        let ret_secs = ret_start.elapsed().as_secs_f64();
-
-        let packet_text = expanded["packet_text"].as_str().unwrap_or_default().to_string();
-        let selected_ids: Vec<String> = expanded["selected_ids"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
-            .unwrap_or_default();
-        let preserved_ids: Vec<String> = expanded["preserved_prefix_ids"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
-            .unwrap_or_default();
+        let FittedPacket {
+            expanded, selected_ids, preserved_ids, budget, preflight, retrieval_seconds: ret_secs,
+        } = fit_context(
+            &args, &mut mcp, &snapshot, cur_budget, previous_budget, &protected_ids, &mut repacks,
+        ).await?;
+        cur_budget = budget;
+        let packet_text = expanded["packet_text"].as_str().context("missing evidence packet")?;
         let visible_spans = expanded["visible_spans"].clone();
         let cache_hit = expanded["cache_hit"].as_bool().unwrap_or(false);
-
-        // Step 2: Exact rendered-prompt token preflight BEFORE sending to GPU
-        let combined_system = format!(
-            "{RESEARCH_SYSTEM_INSTRUCTIONS}\n\nSnapshot: {snapshot} (pinned_prefix_chunks={})\n\n{packet_text}",
-            preserved_ids.len()
-        );
-        let preflight = if args.skip_preflight {
-            None
-        } else {
-            let pf = exact_rendered_preflight(
-                &args.base_url,
-                &combined_system,
-                &[],
-                &args.task,
-                args.max_context,
-                args.output_reserve,
-                args.reasoning_reserve,
-                args.safety_margin,
-                Some(args.max_budget),
-                args.timeout_secs,
-            )?;
-            if !pf.fits {
-                bail!(
-                    "preflight rejected oversized rendered prompt ({} > max_input {}) at budget {}",
-                    pf.rendered_prompt_tokens,
-                    pf.max_input_allowed,
-                    cur_budget
-                );
-            }
-            Some(pf)
-        };
 
         // Step 3: Run GDK StateMachine inference
         let inf_start = Instant::now();
         let (answer, usage) =
-            run_gdk_inference(&args, &snapshot, &packet_text, preserved_ids.len(), &args.task, &provider).await?;
+            run_gdk_inference(&args, &snapshot, packet_text, preserved_ids.len(), &args.task, &provider).await?;
         let inf_secs = inf_start.elapsed().as_secs_f64();
         let call_in: i64 = usage.iter().filter_map(|u| u.usage.input_tokens).sum();
         let call_out: i64 = usage.iter().filter_map(|u| u.usage.output_tokens).sum();
@@ -741,6 +802,14 @@ async fn main() -> Result<()> {
         let mut unverified_count = 0usize;
         let mut has_superseded = false;
         for cid in &cited_ids {
+            // Corpus membership alone cannot establish that this window contained a source.
+            if !selected_ids.contains(cid) {
+                unverified_count += 1;
+                verifications.push(json!({
+                    "chunk_id": cid, "verified": false, "status": "outside_current_packet"
+                }));
+                continue;
+            }
             let mut v_args = json!({"snapshot": snapshot, "chunk_id": cid});
             if let Some(span_obj) = visible_spans.get(cid) {
                 if span_obj["is_clipped"].as_bool().unwrap_or(false) {
@@ -753,6 +822,9 @@ async fn main() -> Result<()> {
                 }
             }
             let vr = mcp.call_tool("verify_citation", v_args).await?;
+            if vr["snapshot"] != snapshot || vr["chunk_id"] != *cid {
+                bail!("citation identity does not match the admitted packet");
+            }
             if !vr["verified"].as_bool().unwrap_or(false) {
                 unverified_count += 1;
             }
@@ -763,9 +835,13 @@ async fn main() -> Result<()> {
         }
 
         let needs_more = answer.contains("NEEDS_MORE_CONTEXT")
-            || (answer.contains("INSUFFICIENT_EVIDENCE") && !preserved_ids.is_empty() && attempt < args.max_expansions)
-            || (unverified_count > 0 && attempt < args.max_expansions)
-            || (has_superseded && attempt < args.max_expansions);
+            || (answer.contains("INSUFFICIENT_EVIDENCE") && !preserved_ids.is_empty())
+            || unverified_count > 0 || has_superseded;
+        // Never climb back into a budget already rejected by exact preflight.
+        let ceiling = repacks.last().and_then(|r| r["rejected_budget"].as_u64())
+            .map_or(args.max_budget, |b| b - 1);
+        let next_budget = next_ladder_budget(cur_budget, ceiling)
+            .filter(|_| needs_more && attempt < args.max_expansions);
 
         expansion_log.push(json!({
             "attempt": attempt,
@@ -784,7 +860,8 @@ async fn main() -> Result<()> {
             "cited_ids_count": cited_ids.len(),
             "unverified_citations": unverified_count,
             "cited_superseded": has_superseded,
-            "triggered_expansion": needs_more,
+            "requested_expansion": needs_more,
+            "triggered_expansion": next_budget.is_some(),
             "retrieval_seconds": ret_secs,
             "inference_seconds": inf_secs,
         }));
@@ -792,7 +869,7 @@ async fn main() -> Result<()> {
         // Promote ONLY verified, non-superseded cited chunks (or high-support protected chunks from packer)
         // to protected tier — NEVER blindly auto-pinning low-value replaceable chunks!
         let mut next_protected = select_protected_citations(&verifications, 6);
-        if next_protected.is_empty() {
+        if next_protected.is_empty() && args.max_repacks == 0 {
             if let Some(prot_arr) = expanded["protected_ids"].as_array() {
                 for v in prot_arr.iter().take(6) {
                     if let Some(s) = v.as_str() {
@@ -829,11 +906,20 @@ async fn main() -> Result<()> {
         final_preflight = preflight;
 
         if !needs_more {
+            if final_answer.contains("INSUFFICIENT_EVIDENCE") {
+                stop_reason = "insufficient_evidence";
+            }
             break;
         }
-        let Some(next_b) = next_ladder_budget(cur_budget, args.max_budget) else {
+        if attempt == args.max_expansions {
+            stop_reason = "expansion_limit";
+            break;
+        }
+        let Some(next_b) = next_budget else {
+            stop_reason = "context_limit";
             break;
         };
+        previous_budget = cur_budget;
         cur_budget = next_b;
     }
 
@@ -879,6 +965,8 @@ async fn main() -> Result<()> {
         "reasoning_reserve": args.reasoning_reserve,
         "safety_margin": args.safety_margin,
         "final_budget_tokens": cur_budget,
+        "repacks": repacks,
+        "stop_reason": stop_reason,
         "preflight_rendered_tokens": final_preflight.as_ref().map(|p| p.rendered_prompt_tokens),
         "preflight_max_input_allowed": final_preflight.as_ref().map(|p| p.max_input_allowed),
         "provider_input_tokens": total_in_tokens,
@@ -900,6 +988,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn repacks_stay_between_last_admission_and_rejection() {
+        assert_eq!(smaller_budget(8192, 0), Some(4096));
+        assert_eq!(smaller_budget(16384, 8192), Some(12288));
+        assert_eq!(smaller_budget(8193, 8192), None);
+        assert_eq!(smaller_budget(8191, 8192), None);
+        assert_eq!(smaller_budget(u64::MAX, u64::MAX - 2), Some(u64::MAX - 1));
+    }
+
+    #[test]
+    fn repacks_are_bounded_and_require_measured_packets() {
+        for extra in [
+            vec!["--max-repacks", "9"],
+            vec!["--max-repacks", "1", "--skip-preflight"],
+            vec!["--max-repacks", "1", "--no-context"],
+        ] {
+            let argv = ["--db", "demo", "--task", "test"].into_iter().chain(extra);
+            assert!(parse_args(argv.map(str::to_owned)).is_err());
+        }
+        assert!(exact_rendered_preflight("", "", &[], "", 10, u64::MAX, 1, 0, None, 1)
+            .unwrap_err().to_string().contains("reserve overflow"));
+    }
+
+    #[test]
+    fn pinned_chunks_must_be_present_and_whole() {
+        let pins = vec!["a".to_owned()];
+        assert!(check_pins(&json!({}), &pins, &pins).is_err());
+        let clipped = json!({"clipped_ids": [], "visible_spans":{"a":{"is_clipped":true}}});
+        assert!(check_pins(&clipped, &pins, &pins).is_err());
+        assert!(check_pins(&json!({"clipped_ids":[]}), &[], &pins).is_err());
+        assert!(check_pins(&json!({"clipped_ids":[]}), &pins, &pins).is_ok());
+    }
+
+    #[test]
     fn parses_default_budget_and_reserves() {
         let a = parse_args(
             ["--db", "corpus.db", "--task", "What is PTL-01?"]
@@ -914,6 +1035,7 @@ mod tests {
         assert_eq!(a.max_budget, 100000);
         assert_eq!(a.policy, "fixed_budget_replacement");
         assert_eq!(a.max_expansions, 2);
+        assert_eq!(a.max_repacks, 0);
         assert!(a.mandatory_ids.is_empty());
     }
 
