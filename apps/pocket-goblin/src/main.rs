@@ -317,7 +317,7 @@ fn token_totals(usage: &[ProviderUsage]) -> (i64, i64) {
 
 const USAGE: &str = "\
 usage: goblin-gdk --task TEXT|--task-file PATH --repo PATH [--base-url URL] [--model ID] [--budget N] [--no-packet] [--memory-store PATH]
-       goblin-gdk --acp [--repo PATH] [--agent-name NAME] [--audit-log PATH] [--history-turns N] [--memory-store PATH] [--memory-budget N] [--base-url URL] [--model ID] [--budget N] [--no-packet]
+       goblin-gdk --acp [--repo PATH] [--agent-name NAME] [--audit-log PATH] [--history-turns N] [--recall-bytes N] [--memory-store PATH] [--memory-budget N] [--base-url URL] [--model ID] [--budget N] [--no-packet]
        goblin-gdk --compact-context PATH --memory-store PATH [--keep-recent N] [--compact-budget N] [--session-id ID] [--repo PATH] [--task QUERY]
        goblin-gdk --memory-mcp --memory-store PATH";
 
@@ -338,6 +338,7 @@ struct Args {
     agent_name: String,
     audit_log: Option<PathBuf>,
     history_turns: usize,
+    recall_bytes: usize,
     memory_mcp: bool,
     memory_store: Option<PathBuf>,
     memory_budget: u64,
@@ -379,6 +380,7 @@ impl Default for Args {
             agent_name: "pocket-goblin".into(),
             audit_log: None,
             history_turns: 6,
+            recall_bytes: 0,
             memory_mcp: false,
             memory_store: None,
             memory_budget: 1024,
@@ -421,6 +423,7 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args> {
             "--agent-name" => (args.agent_name, acp_only) = (value()?, true),
             "--audit-log" => (args.audit_log, acp_only) = (Some(value()?.into()), true),
             "--history-turns" => (args.history_turns, acp_only) = (value()?.parse()?, true),
+            "--recall-bytes" => (args.recall_bytes, acp_only) = (value()?.parse()?, true),
             "--memory-mcp" => args.memory_mcp = true,
             "--memory-store" => args.memory_store = Some(value()?.into()),
             "--memory-budget" => args.memory_budget = value()?.parse()?,

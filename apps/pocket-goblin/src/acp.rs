@@ -23,6 +23,8 @@
 //! - Errors carry a stable `data.category`. Stdout carries protocol frames only; child MCP servers'
 //!   stderr passes through to ours.
 
+mod recall;
+
 use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::Path;
@@ -78,6 +80,7 @@ struct Session {
     prompts: u64,
     completed_turns: u64,
     compactions: u64,
+    recall: recall::Recall,
 }
 
 /// A finished turn, committed and reported only if it was not cancelled.
@@ -133,6 +136,13 @@ pub(crate) async fn serve(args: Args) -> anyhow::Result<()> {
                 let agent = agent.clone();
                 prompts.spawn(async move {
                     let result = agent.prompt(&params).await;
+                    agent.reply(id, result);
+                });
+            }
+            (Some("session/read_turn"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.read_turn(&params).await;
                     agent.reply(id, result);
                 });
             }
@@ -206,6 +216,7 @@ impl Agent {
                               "version": env!("CARGO_PKG_VERSION")},
                 "_meta": {"pocketGoblin": {
                     "contextCompaction": self.args.memory_enabled(),
+                    "turnRecallBytes": self.args.recall_bytes,
                     "bufferRecovery": self.args.memory_enabled() && self.args.max_context_tokens.is_some(),
                     "autoRepromptMax": self.args.auto_reprompt_max,
                     "derivativeFork": self.args.memory_enabled(),
@@ -239,7 +250,10 @@ impl Agent {
                       self.args.agent_name);
         }
         let id = format!("{}-{}", self.args.agent_name, uuid::Uuid::new_v4());
-        let session = Session { repo: repo.to_owned(), turns: Vec::new(), prompts: 0, completed_turns: 0, compactions: 0 };
+        let session = Session {
+            repo: repo.to_owned(), turns: Vec::new(), prompts: 0, completed_turns: 0,
+            compactions: 0, recall: recall::Recall::default(),
+        };
         self.sessions.lock().unwrap().insert(id.clone(), Arc::new(AsyncMutex::new(session)));
         Ok(json!({"sessionId": id}))
     }
@@ -252,6 +266,16 @@ impl Agent {
         }
     }
 
+    async fn read_turn(&self, params: &Value) -> Result<Value, RpcError> {
+        if self.args.recall_bytes == 0 {
+            return Err(RpcError::invalid("session/read_turn requires --recall-bytes > 0"));
+        }
+        let id = session_id(params)?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let session = session.lock().await;
+        session.recall.read(params)
+    }
+
     async fn prompt(&self, params: &Value) -> Result<Value, RpcError> {
         let id = session_id(params)?.to_owned();
         let task = prompt_text(params.get("prompt"))
@@ -260,6 +284,7 @@ impl Agent {
         let mut session = session.lock().await;
         let cancel = CancellationToken::new();
         self.cancels.lock().unwrap().insert(id.clone(), cancel.clone());
+        let saved_prompt = (self.args.recall_bytes > 0).then(|| task.clone());
         let outcome = self.turn(&id, &mut session, task, &cancel).await;
         // Once the token leaves the map no cancel can land, so the stop reason below is final.
         self.cancels.lock().unwrap().remove(&id);
@@ -267,18 +292,26 @@ impl Agent {
             return Ok(json!({"stopReason": "cancelled"}));
         }
         let mut turn = outcome?;
-        session.completed_turns += 1;
-        let turn_idx = session.completed_turns;
+        let turn_idx = session.completed_turns + 1;
         session.turns.push((turn_idx, turn.messages));
         let excess = session.turns.len().saturating_sub(self.args.history_turns);
         if excess > 0 {
-            let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..excess).collect();
             if self.args.memory_enabled() {
-                let compaction = self
-                    .compact_turns(&id, &mut session, &evicted, self.args.compact_budget)
-                    .await?;
-                turn.receipt["compaction"] = compaction;
+                match self.compact_prefix(&id, &mut session, excess, self.args.compact_budget).await {
+                    Ok(receipt) => turn.receipt["compaction"] = receipt,
+                    Err(error) => {
+                        // The new turn was never delivered. Keep the previous live prefix for retry.
+                        session.turns.pop();
+                        return Err(error);
+                    }
+                }
+            } else {
+                session.turns.drain(..excess);
             }
+        }
+        session.completed_turns = turn_idx;
+        if let Some(prompt) = saved_prompt {
+            turn.receipt["recall"] = session.recall.record(turn_idx, prompt, &turn.answer, self.args.recall_bytes);
         }
         if !turn.answer.is_empty() {
             self.update(&id, json!({"sessionUpdate": "agent_message_chunk",
@@ -330,11 +363,10 @@ impl Agent {
                 "compaction": Value::Null,
             }));
         }
-        let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..to_evict).collect();
-        let receipt = self.compact_turns(&id, &mut session, &evicted, budget).await?;
+        let receipt = self.compact_prefix(&id, &mut session, to_evict, budget).await?;
         Ok(json!({
             "compacted": true,
-            "compactedTurns": evicted.len(),
+            "compactedTurns": to_evict,
             "keptTurns": session.turns.len(),
             "compaction": receipt,
         }))
@@ -404,16 +436,17 @@ impl Agent {
         Ok(res)
     }
 
-    async fn compact_turns(
+    // Keep the live prefix until the memory handoff and local audit both succeed.
+    async fn compact_prefix(
         &self,
         id: &str,
         session: &mut Session,
-        evicted: &[(u64, Vec<Message>)],
+        count: usize,
         budget_tokens: Option<u64>,
     ) -> Result<Value, RpcError> {
         session.compactions += 1;
         let call = format!("{id}-compact-{}", session.compactions);
-        let turns: Vec<ContextTurn> = evicted
+        let turns: Vec<ContextTurn> = session.turns[..count]
             .iter()
             .map(|(turn_index, msgs)| messages_to_context_turn(*turn_index, msgs))
             .collect();
@@ -422,7 +455,17 @@ impl Agent {
             "title": format!("Compact & sort {} recent turn(s) into MCP", turns.len()),
             "rawInput": {"session_id": id, "source_turns": turns.len(), "budget_tokens": budget_tokens},
         }));
-        match self.compact_via_mcp(id, &session.repo, &turns, budget_tokens).await {
+        let handoff = self.compact_via_mcp(id, &session.repo, &turns, budget_tokens).await
+            .and_then(|summary| {
+                anyhow::ensure!(
+                    summary["source_turns"].as_u64() == Some(count as u64)
+                        && summary["session_id"] == id
+                        && summary["turn_range"] == json!([turns[0].turn_index, turns[count - 1].turn_index]),
+                    "memory receipt does not acknowledge the requested session and prefix"
+                );
+                Ok(summary)
+            });
+        match handoff {
             Ok(summary) => {
                 self.update(id, json!({
                     "sessionUpdate": "tool_call_update", "toolCallId": call, "status": "completed",
@@ -440,6 +483,7 @@ impl Agent {
                     "counts_by_bucket": summary["counts_by_bucket"],
                     "revision": summary["revision"],
                 }))?;
+                session.turns.drain(..count);
                 Ok(summary)
             }
             Err(error) => {
@@ -554,9 +598,8 @@ impl Agent {
                     + estimate_tokens(&compacted_memory);
                 if est_live > max_ctx {
                     let evict_n = session.turns.len().saturating_sub(1).max(1);
-                    let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..evict_n).collect();
-                    proactive_compacted_turns = evicted.len();
-                    let _ = self.compact_turns(id, session, &evicted, self.args.compact_budget).await?;
+                    self.compact_prefix(id, session, evict_n, self.args.compact_budget).await?;
+                    proactive_compacted_turns = evict_n;
                     buffer_recovered = true;
                 }
             }
@@ -593,9 +636,9 @@ impl Agent {
                 // context length/buffer overflow and MCP memory is enabled, emergency-compact all live
                 // turns, re-query active non-stale memory, and retry inference ONCE cleanly!
                 if args.memory_enabled() && is_context_buffer_error(&message) {
-                    let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..).collect();
-                    if !evicted.is_empty() {
-                        let _ = self.compact_turns(id, session, &evicted, Some(args.memory_budget)).await?;
+                    let count = session.turns.len();
+                    if count > 0 {
+                        self.compact_prefix(id, session, count, Some(args.memory_budget)).await?;
                     }
                     let (rec_pkt, rec_stats) = self
                         .query_memory(&task, Some(id))
@@ -642,9 +685,9 @@ impl Agent {
             && !cancel.is_cancelled()
             && (usage.is_empty() || answer.trim().is_empty())
         {
-            let evicted: Vec<(u64, Vec<Message>)> = session.turns.drain(..).collect();
-            if !evicted.is_empty() {
-                let _ = self.compact_turns(id, session, &evicted, Some(args.memory_budget)).await?;
+            let count = session.turns.len();
+            if count > 0 {
+                self.compact_prefix(id, session, count, Some(args.memory_budget)).await?;
             }
             let (rec_pkt, rec_stats) = self
                 .query_memory(&task, Some(id))
@@ -966,6 +1009,14 @@ mod tests {
         let blank = agent.prompt(&json!({"sessionId": "nope", "prompt": []})).await;
         assert_eq!(blank.unwrap_err().category, "invalid_params");
         assert!(frames.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn turn_recall_requires_explicit_retention() {
+        let (agent, _) = agent(Args::default());
+        assert_eq!(agent.handle("initialize", &json!({})).unwrap()["_meta"]["pocketGoblin"]["turnRecallBytes"], 0);
+        let err = agent.read_turn(&json!({"sessionId": "x", "turnIndex": 1, "field": "prompt"})).await.unwrap_err();
+        assert_eq!(err.category, "invalid_params");
     }
 
     #[tokio::test]

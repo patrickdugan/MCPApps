@@ -234,6 +234,8 @@ def test_acp_overflow_and_explicit_compact(binary: str, tmp: Path, port: int) ->
             "goblin-compact",
             "--history-turns",
             "2",
+            "--recall-bytes",
+            "8192",
             "--memory-store",
             str(store),
             "--memory-budget",
@@ -294,9 +296,30 @@ def test_acp_overflow_and_explicit_compact(binary: str, tmp: Path, port: int) ->
         )
         t4_provider_payload = json.dumps(REQUESTS[req_count_before_t4])
 
-        # Explicit on-demand session/compact keeping 1 most-recent turn
+        # Simulate a temporarily unreadable store. A failed handoff must leave both turns live.
+        original = store.read_bytes()
+        store.write_text("{", encoding="utf-8")
+        try:
+            failed, _ = acp.request("session/compact", {"sessionId": sid, "keepRecent": 1})
+        finally:
+            store.write_bytes(original)
         explicit, u_explicit = acp.request("session/compact", {"sessionId": sid, "keepRecent": 1})
+        before_read = len(REQUESTS)
+        other, _ = acp.request("session/new", {"cwd": str(tmp.resolve())})
+        read = {"sessionId": sid, "turnIndex": 1, "field": "prompt", "limitBytes": 11}
+        chunks = []
+        for _ in range(32):
+            page, _ = acp.request("session/read_turn", read)
+            chunks.append(page["result"]["text"])
+            read["offsetBytes"] = page["result"]["nextOffsetBytes"]
+            if read["offsetBytes"] is None:
+                break
+        denied, _ = acp.request("session/read_turn", {
+            **read, "sessionId": other["result"]["sessionId"], "offsetBytes": 0,
+        })
+        answer, _ = acp.request("session/read_turn", {"sessionId": sid, "turnIndex": 3, "field": "answer"})
         closed, _ = acp.request("session/close", {"sessionId": sid})
+        after_close, _ = acp.request("session/read_turn", {**read, "offsetBytes": 0})
     finally:
         acp.close()
 
@@ -313,6 +336,24 @@ def test_acp_overflow_and_explicit_compact(binary: str, tmp: Path, port: int) ->
 
     return {
         "acp_advertises_compaction": init["result"]["_meta"]["pocketGoblin"]["contextCompaction"] is True,
+        "failed_handoff_preserved_live_turns": (
+            failed["error"]["data"]["category"] == "compaction_error"
+            and explicit["result"]["compactedTurns"] == 1 and explicit["result"]["keptTurns"] == 1
+        ),
+        "automatic_eviction_exact_pages": (
+            t1["result"]["_meta"]["pocketGoblin"]["recall"]["turnIndex"] == 1
+            and len(chunks) > 1 and all(len(c.encode()) <= 11 for c in chunks)
+            and "".join(chunks) == "Decision: Pin Bonsai 27B KV cache precision to Q8_0 for pure-GPU runs. "
+            "Constraint: Never silently discard evicted turns without sorting into MCP."
+        ),
+        "explicit_eviction_exact_answer": (
+            answer["result"]["text"] == f"Acknowledged turn {req_count_before_t4}. Verified in apps/pocket-goblin/src/acp.rs."
+        ),
+        "reads_are_session_scoped": (
+            denied["error"]["data"]["category"] == "turn_unavailable"
+            and after_close["error"]["data"]["category"] == "session_not_found"
+        ),
+        "reads_no_inference": len(REQUESTS) == before_read,
         "acp_turns_1_and_2_did_not_overflow": (
             "compaction" not in t1["result"]["_meta"]["pocketGoblin"]
             and "compaction" not in t2["result"]["_meta"]["pocketGoblin"]
@@ -422,6 +463,33 @@ def test_acp_restart_isolation(binary: str, tmp: Path, port: int) -> dict[str, b
     }
 
 
+def test_bounded_read_without_memory(binary: str, tmp: Path, port: int) -> dict[str, bool]:
+    acp = JsonRpcProc([
+        binary, "--acp", "--no-packet", "--history-turns", "0", "--recall-bytes", "16384",
+        "--base-url", f"http://127.0.0.1:{port}/v1/", "--model", "scripted",
+    ])
+    try:
+        created, _ = acp.request("session/new", {"cwd": str(tmp.resolve())})
+        sid = created["result"]["sessionId"]
+        original = "old-only:" + "🌍" * 1400 + "  end\n"
+        for text in [original, "Next question"]:
+            reply, _ = acp.request("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": text}]})
+            assert reply["result"]["_meta"]["pocketGoblin"]["recall"]["retained"]
+        params = {"sessionId": sid, "turnIndex": 1, "field": "prompt"}
+        first, _ = acp.request("session/read_turn", params)
+        pos = first["result"]["nextOffsetBytes"]
+        second, _ = acp.request("session/read_turn", {**params, "offsetBytes": pos})
+        return {
+            "raw_history_outside_prompt": "old-only:" not in json.dumps(REQUESTS[-1]),
+            "raw_utf8_pages_exact": (
+                4092 < pos <= 4096 and second["result"]["nextOffsetBytes"] is None
+                and first["result"]["text"] + second["result"]["text"] == original
+            ),
+        }
+    finally:
+        acp.close()
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         raise SystemExit("usage: python ci_compaction_smoke.py PATH/TO/goblin-gdk")
@@ -437,6 +505,7 @@ def main() -> int:
             checks.update(test_cli_compact_context(binary, tmp))
             checks.update(test_acp_overflow_and_explicit_compact(binary, tmp, port))
             checks.update(test_acp_restart_isolation(binary, tmp, port))
+            checks.update(test_bounded_read_without_memory(binary, tmp, port))
     finally:
         server.shutdown()
     print(json.dumps({"checks": checks, "passed": sum(checks.values()), "total": len(checks)}, indent=2))
