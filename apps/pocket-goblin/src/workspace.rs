@@ -917,6 +917,21 @@ impl TaskWorkspace {
             .and_then(Value::as_str)
             .unwrap_or("rules")
             .to_owned();
+        let deadline_ms = params
+            .get("deadline_ms")
+            .or_else(|| params.get("deadlineMs"))
+            .and_then(Value::as_u64)
+            .unwrap_or(4000);
+        let blocking_llm = params
+            .get("blocking_llm")
+            .or_else(|| params.get("blockingLlm"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let estimated_ms = params
+            .get("estimated_ms")
+            .or_else(|| params.get("estimatedMs"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
 
         // Release in-flight slot if this packet belongs to the active job
         if let Some(active) = &self.in_flight_coordinator_job {
@@ -926,19 +941,30 @@ impl TaskWorkspace {
             }
         }
 
+        let allowed_modules = [
+            "rules",
+            "trm_stab_molt_ldt",
+            "trm_k1",
+            "trm_k2",
+            "worker",
+            "abstain",
+            "none",
+        ];
         let (accepted, status, reason): (bool, &str, String) = if pkt_session != self.session_id {
             (false, "dropped_unauthorized", "cross_session_packet".into())
         } else if pkt_task != self.task_id {
             (false, "dropped_invalid", "task_id_mismatch".into())
-        } else if late {
-            (false, "dropped_late", "missed_foreground_deadline".into())
+        } else if late || (estimated_ms > 0 && estimated_ms > deadline_ms) {
+            (false, "dropped_late", format!("exceeds_foreground_deadline_ms:{estimated_ms}>{deadline_ms}"))
+        } else if blocking_llm && deadline_ms <= 4000 {
+            (false, "dropped_late", format!("blocking_llm_disallowed_under_{deadline_ms}ms_budget"))
         } else if snap_rev != Some(self.revision) {
             (
                 false,
                 "dropped_stale",
                 format!("snapshot_revision_mismatch:{snap_rev:?}!={}", self.revision),
             )
-        } else if !["rules", "trm_k1", "trm_k2", "worker", "abstain", "none"].contains(&recommended_module.as_str()) {
+        } else if !allowed_modules.contains(&recommended_module.as_str()) {
             (false, "dropped_invalid", format!("unknown_module:{recommended_module}"))
         } else if let Err(errs) = self.check_evidence_ids(&ranked_ids) {
             (false, "dropped_unauthorized", format!("unauthorized_evidence:{}", errs.join(",")))
@@ -953,6 +979,7 @@ impl TaskWorkspace {
             "fallback_to_cheap": !accepted,
             "current_revision": self.revision,
             "snapshot_revision": snap_rev,
+            "deadline_ms": deadline_ms,
             "ranked_evidence_ids": ranked_ids,
             "recommended_module": recommended_module,
             "read_only": true,
@@ -1246,5 +1273,33 @@ mod tests {
         let stale = ws.consume_coordinator_packet("sess-A", &json!({"job_id": j5["job_id"], "snapshot_revision": j5["snapshot_revision"], "ranked_evidence_ids": ["ev_api"]}));
         assert_eq!(stale["accepted"], false);
         assert_eq!(stale["status"], "dropped_stale");
+
+        // Candidate trm_stab_molt_ldt accepted well within 4000ms deadline (153ms p95);
+        // Nanbeige (37.5s) / Voltron (18.4s) blocking calls rejected under 4000ms budget!
+        let j6 = ws.start_coordinator_job("sess-A");
+        let cand_ok = ws.consume_coordinator_packet("sess-A", &json!({
+            "job_id": j6["job_id"],
+            "snapshot_revision": ws.revision,
+            "ranked_evidence_ids": ["ev_api"],
+            "recommended_module": "trm_stab_molt_ldt",
+            "estimated_ms": 153,
+            "deadline_ms": 4000,
+        }));
+        assert_eq!(cand_ok["accepted"], true);
+        assert_eq!(cand_ok["recommended_module"], "trm_stab_molt_ldt");
+
+        let j7 = ws.start_coordinator_job("sess-A");
+        let vol_block = ws.consume_coordinator_packet("sess-A", &json!({
+            "job_id": j7["job_id"],
+            "snapshot_revision": ws.revision,
+            "ranked_evidence_ids": ["ev_api"],
+            "recommended_module": "trm_stab_molt_ldt",
+            "blocking_llm": true,
+            "estimated_ms": 18400,
+            "deadline_ms": 4000,
+        }));
+        assert_eq!(vol_block["accepted"], false);
+        assert_eq!(vol_block["status"], "dropped_late");
+        assert_eq!(vol_block["fallback_to_cheap"], true);
     }
 }

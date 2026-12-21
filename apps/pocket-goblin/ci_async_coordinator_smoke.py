@@ -90,9 +90,32 @@ def run_checks(binary: str) -> dict[str, bool]:
             j5 = acp.request("workspace/coordinator_submit", {"sessionId": s1, "taskId": "t-async"})["result"]
             ok = acp.request("workspace/coordinator_consume", {
                 "sessionId": s1, "taskId": "t-async", "job_id": j5["job_id"], "snapshot_revision": j5["snapshot_revision"],
-                "ranked_evidence_ids": ["ev_live"], "recommended_module": "rules",
+                "ranked_evidence_ids": ["ev_live"], "recommended_module": "trm_stab_molt_ldt",
+                "deadline_ms": 4000, "estimated_ms": 153, "blocking_llm": False,
             })["result"]
-            checks["valid_ontime_packet_accepted"] = (ok["accepted"] is True and ok["status"] == "accepted" and ok["fallback_to_cheap"] is False)
+            checks["trm_stab_molt_ldt_accepted_under_4s"] = (
+                ok["accepted"] is True and ok["status"] == "accepted" and ok["fallback_to_cheap"] is False
+            )
+
+            j5b = acp.request("workspace/coordinator_submit", {"sessionId": s1, "taskId": "t-async"})["result"]
+            blk_llm = acp.request("workspace/coordinator_consume", {
+                "sessionId": s1, "taskId": "t-async", "job_id": j5b["job_id"], "snapshot_revision": j5b["snapshot_revision"],
+                "ranked_evidence_ids": ["ev_live"], "recommended_module": "rules",
+                "deadline_ms": 4000, "estimated_ms": 18400, "blocking_llm": True,
+            })["result"]
+            checks["blocking_llm_rejected_at_4s_deadline"] = (
+                blk_llm["accepted"] is False and blk_llm["status"] == "dropped_late" and blk_llm["fallback_to_cheap"] is True
+            )
+
+            j5c = acp.request("workspace/coordinator_submit", {"sessionId": s1, "taskId": "t-async"})["result"]
+            nan_llm = acp.request("workspace/coordinator_consume", {
+                "sessionId": s1, "taskId": "t-async", "job_id": j5c["job_id"], "snapshot_revision": j5c["snapshot_revision"],
+                "ranked_evidence_ids": ["ev_live"], "recommended_module": "rules",
+                "deadline_ms": 4000, "estimated_ms": 37520, "blocking_llm": False,
+            })["result"]
+            checks["over_deadline_ms_rejected_at_4s_deadline"] = (
+                nan_llm["accepted"] is False and nan_llm["status"] == "dropped_late" and nan_llm["fallback_to_cheap"] is True
+            )
 
             j6 = acp.request("workspace/coordinator_submit", {"sessionId": s1, "taskId": "t-async"})["result"]
             acp.request("workspace/step", {"sessionId": s1, "taskId": "t-async", "action": "reuse_evidence", "claim_id": "c1", "evidence_ids": ["ev_live"]})
