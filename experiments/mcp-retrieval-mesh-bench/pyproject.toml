@@ -1,0 +1,16 @@
+[project]
+name = "mcp-retrieval-mesh-bench"
+description = "MCPRetrievalMeshBench (v1.1 Helium + v1.2 order-balanced superseded_scope) formalized for Prime Intellect Verifiers v2"
+version = "1.2.0"
+requires-python = ">=3.10"
+dependencies = [
+    "verifiers>=0.1.0",
+    "datasets>=2.19.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["mcp_retrieval_mesh_bench.py", "data", "regression_manifest.json"]

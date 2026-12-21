@@ -1,0 +1,37 @@
+{
+  "schema": "mrmb.verifiers_v2.manifest.v1",
+  "generated_utc": "2026-12-21T14:40:50Z",
+  "verifiers_tested_version": "0.3.1",
+  "splits": {
+    "confirmation": {
+      "file": "confirmation.jsonl",
+      "n_roots": 192,
+      "n_projects": 16,
+      "sha256": "b1e91d06fba423f0fe7f7558fd235697dd591e129a868871fccd3e7e75f42b1a"
+    },
+    "dev": {
+      "file": "dev.jsonl",
+      "n_roots": 96,
+      "n_projects": 8,
+      "sha256": "11238dd8e396a75ac0691f631d743ae343d2f2fb627320564e6756ae5cd6acd6"
+    },
+    "superseded_scope_eval": {
+      "file": "superseded_scope_eval.jsonl",
+      "n_roots": 64,
+      "n_projects": 32,
+      "sha256": "69abb5bf8ae0ed8c58ff87bc2e5038cc48904d3a24d888e67066cd2761e8baf7"
+    },
+    "superseded_scope_train": {
+      "file": "superseded_scope_train.jsonl",
+      "n_roots": 64,
+      "n_projects": 32,
+      "sha256": "b8712564775b96244e5e69c9121bb8b04a66d6d85b7eb2d46d4527ef8494bda3"
+    },
+    "train": {
+      "file": "train.jsonl",
+      "n_roots": 192,
+      "n_projects": 16,
+      "sha256": "8a899a496de6df1ca9a41dd5f1a73bbd718d37624b4a42f841f5ce0e59a1a85f"
+    }
+  }
+}

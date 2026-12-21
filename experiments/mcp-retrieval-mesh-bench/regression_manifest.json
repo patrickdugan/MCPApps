@@ -1,0 +1,35 @@
+{
+  "schema": "mrmb.regression_manifest.v1",
+  "generated_utc": "2026-12-21T13:50:00Z",
+  "policy": "All previously opened roots are frozen for regression checks only. NEVER export as training data. Retired saturated suites are excluded from ranking new models.",
+  "total_regression_roots": 480,
+  "sources": [
+    {
+      "id": "pg_rws_03_held_out_192",
+      "source_ref": "Distillfall @ de667cca4dbfb8b4a40c7b3b0a46859bc9a66945 (runs/pg-rws-03/REPORT.md)",
+      "n_roots": 192,
+      "retired_from_ranking": true,
+      "never_export_as_training": true,
+      "reason": "Saturated templates (192/192 across rules, linear, and TRM after fixing observable relational features). Retained as regression only.",
+      "sha256": "2058e2fafe9c04b1e58e7a436cc6a543212e6dcae21e8ba7388a73bb04c9eefb"
+    },
+    {
+      "id": "pg_rws_04_tournament_confirm_96",
+      "source_ref": "HybridTRMLDT @ 618af68c9e4786b422e991fbd4a53252afe23e5e (sealed_confirm_roots.jsonl)",
+      "n_roots": 96,
+      "retired_from_ranking": false,
+      "never_export_as_training": true,
+      "reason": "43 confirmation corrections strictly excluded from training unless retiring these 96 roots from evaluation.",
+      "sha256": "b4f9ee2b643d5a716b715eb7e9e2b179a69adae1dce22dd1217d31758897d001"
+    },
+    {
+      "id": "mrmb_v1_sealed_eval_192",
+      "source_ref": "Distillfall @ e0207b994f9d98fb3fbd2d44bf1a3064460f7b47 (runs/mcp-retrieval-mesh-bench-v1/data/sealed_eval.jsonl)",
+      "n_roots": 192,
+      "retired_from_ranking": true,
+      "never_export_as_training": true,
+      "reason": "Previously opened in v1.0 baseline rating; moved to frozen regression panel for v1.1 Helium comparison.",
+      "sha256": "bec335344a8bf791a490c3bb4d46f6f6f3f87026aeb9f6d13136dcfc117ae03d"
+    }
+  ]
+}
