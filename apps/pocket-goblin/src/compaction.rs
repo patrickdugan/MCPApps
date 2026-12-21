@@ -2489,6 +2489,74 @@ pub fn memory_mcp_tools() -> Value {
                 "required": ["turns", "checkpoint_turn"],
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "workspace_init",
+            "description": "Initialize a typed, inspectable recursive task workspace isolated by session_id and task_id.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "task_id": {"type": "string"},
+                    "active_goal": {"type": "string"},
+                    "target_env": {"type": "string"},
+                    "unresolved_claims": {"type": "array"},
+                    "evidence": {"type": "array"},
+                    "superseded_records": {"type": "array"},
+                    "budget": {"type": "object"}
+                },
+                "required": ["session_id", "task_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "workspace_state",
+            "description": "Inspect the current typed workspace state (goal, claims, evidence provenance, superseded records, budget, workers).",
+            "annotations": {"readOnlyHint": true},
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "task_id": {"type": "string"}
+                },
+                "required": ["session_id", "task_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "workspace_step",
+            "description": "Propose one legal workspace manager action (reuse_evidence, reopen_exact_turn, query_small_worker, resolve_conflict, abstain, escalate) checked by the deterministic gate.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "task_id": {"type": "string"},
+                    "action": {"type": "string", "enum": ["reuse_evidence", "reopen_exact_turn", "query_small_worker", "resolve_conflict", "abstain", "escalate"]},
+                    "claim_id": {"type": "string"},
+                    "evidence_ids": {"type": "array", "items": {"type": "string"}},
+                    "question": {"type": "string"},
+                    "reason": {"type": "string"}
+                },
+                "required": ["session_id", "task_id", "action"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "workspace_worker_return",
+            "description": "Submit a bounded worker's proposed update with source_ids; deterministic gate verifies scope and provenance before writing.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string"},
+                    "task_id": {"type": "string"},
+                    "worker_id": {"type": "string"},
+                    "source_ids": {"type": "array", "items": {"type": "string"}},
+                    "proposed_status": {"type": "string", "enum": ["resolved", "abstain"]},
+                    "proposed_update": {"type": "string"}
+                },
+                "required": ["session_id", "task_id", "worker_id"],
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -2687,6 +2755,9 @@ pub fn dispatch_memory_tool(store_path: &Path, name: &str, arguments: &Value) ->
                 query,
                 budget_tokens,
             )
+        }
+        "workspace_init" | "workspace_state" | "workspace_step" | "workspace_worker_return" => {
+            crate::workspace::dispatch_workspace_mcp_tool(store_path, name, arguments)
         }
         other => bail!("unknown tool {other}"),
     })();

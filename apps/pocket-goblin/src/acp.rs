@@ -35,6 +35,7 @@ use goblin_gdk::compaction::{
     build_recovery_reprompt_text, detect_block_stall, estimate_tokens, is_context_buffer_error, ContextTurn,
 };
 use goblin_gdk::mcp::McpClient;
+use goblin_gdk::workspace::TaskWorkspace;
 use goose_provider_types::conversation::message::Message;
 use goose_provider_types::conversation::Conversation;
 use serde_json::{json, Value};
@@ -81,6 +82,7 @@ struct Session {
     completed_turns: u64,
     compactions: u64,
     recall: recall::Recall,
+    workspaces: HashMap<String, TaskWorkspace>,
 }
 
 /// A finished turn, committed and reported only if it was not cancelled.
@@ -160,6 +162,34 @@ pub(crate) async fn serve(args: Args) -> anyhow::Result<()> {
                     agent.reply(id, result);
                 });
             }
+            (Some("workspace/init"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_init(&params).await;
+                    agent.reply(id, result);
+                });
+            }
+            (Some("workspace/state"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_state(&params).await;
+                    agent.reply(id, result);
+                });
+            }
+            (Some("workspace/step"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_step(&params).await;
+                    agent.reply(id, result);
+                });
+            }
+            (Some("workspace/worker_return"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_worker_return(&params).await;
+                    agent.reply(id, result);
+                });
+            }
             (Some(method), Some(id)) => agent.reply(id, agent.handle(method, &params)),
             (Some("session/cancel"), None) => agent.cancel(&params),
             // Other notifications, and responses: this agent sends no requests of its own.
@@ -220,6 +250,7 @@ impl Agent {
                     "bufferRecovery": self.args.memory_enabled() && self.args.max_context_tokens.is_some(),
                     "autoRepromptMax": self.args.auto_reprompt_max,
                     "derivativeFork": self.args.memory_enabled(),
+                    "recursiveWorkspace": true,
                 }},
             })),
             "authenticate" => Ok(json!({})),
@@ -252,7 +283,7 @@ impl Agent {
         let id = format!("{}-{}", self.args.agent_name, uuid::Uuid::new_v4());
         let session = Session {
             repo: repo.to_owned(), turns: Vec::new(), prompts: 0, completed_turns: 0,
-            compactions: 0, recall: recall::Recall::default(),
+            compactions: 0, recall: recall::Recall::default(), workspaces: HashMap::new(),
         };
         self.sessions.lock().unwrap().insert(id.clone(), Arc::new(AsyncMutex::new(session)));
         Ok(json!({"sessionId": id}))
@@ -274,6 +305,97 @@ impl Agent {
         let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
         let session = session.lock().await;
         session.recall.read(params)
+    }
+
+    async fn workspace_init(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let mut session = session.lock().await;
+        let ws = TaskWorkspace::init(params, id)
+            .map_err(|e| RpcError::invalid(format!("{e:#}")))?;
+        let out = ws.to_json();
+        session.workspaces.insert(ws.task_id.clone(), ws);
+        self.audit(id, json!({"op": "workspace_init", "task_id": out["task_id"], "status": "ok"}))?;
+        Ok(out)
+    }
+
+    async fn workspace_state(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let task_id = params
+            .get("taskId")
+            .or_else(|| params.get("task_id"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| RpcError::invalid("workspace/state requires taskId"))?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let session = session.lock().await;
+        let ws = session
+            .workspaces
+            .get(task_id)
+            .ok_or_else(|| RpcError::new(-32002, format!("workspace not found: {task_id}"), "workspace_not_found"))?;
+        Ok(ws.to_json())
+    }
+
+    async fn workspace_step(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let task_id = params
+            .get("taskId")
+            .or_else(|| params.get("task_id"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| RpcError::invalid("workspace/step requires taskId"))?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let mut session = session.lock().await;
+        // If action == reopen_exact_turn, selectively read from host-side Recall buffer BEFORE entering gate.
+        let reopened_page = if params.get("action").and_then(Value::as_str) == Some("reopen_exact_turn") {
+            if self.args.recall_bytes == 0 {
+                None
+            } else {
+                let page_params = params.get("turnRead").unwrap_or(params);
+                session.recall.read(page_params).ok()
+            }
+        } else {
+            None
+        };
+        let ws = session
+            .workspaces
+            .get_mut(task_id)
+            .ok_or_else(|| RpcError::new(-32002, format!("workspace not found: {task_id}"), "workspace_not_found"))?;
+        let receipt = ws.apply_action(id, params, reopened_page);
+        let state = ws.to_json();
+        self.audit(id, json!({
+            "op": "workspace_step",
+            "task_id": task_id,
+            "action": receipt["proposed_action"],
+            "gate_decision": receipt["gate_decision"],
+            "reason": receipt["reason"],
+            "revision": receipt["revision"],
+        }))?;
+        Ok(json!({"receipt": receipt, "workspace": state}))
+    }
+
+    async fn workspace_worker_return(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let task_id = params
+            .get("taskId")
+            .or_else(|| params.get("task_id"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| RpcError::invalid("workspace/worker_return requires taskId"))?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let mut session = session.lock().await;
+        let ws = session
+            .workspaces
+            .get_mut(task_id)
+            .ok_or_else(|| RpcError::new(-32002, format!("workspace not found: {task_id}"), "workspace_not_found"))?;
+        let receipt = ws.submit_worker_result(id, params);
+        let state = ws.to_json();
+        self.audit(id, json!({
+            "op": "workspace_worker_return",
+            "task_id": task_id,
+            "worker_id": receipt["worker_id"],
+            "gate_decision": receipt["gate_decision"],
+            "reason": receipt["reason"],
+            "revision": receipt["revision"],
+        }))?;
+        Ok(json!({"receipt": receipt, "workspace": state}))
     }
 
     async fn prompt(&self, params: &Value) -> Result<Value, RpcError> {
