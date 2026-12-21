@@ -190,6 +190,20 @@ pub(crate) async fn serve(args: Args) -> anyhow::Result<()> {
                     agent.reply(id, result);
                 });
             }
+            (Some("workspace/coordinator_submit"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_coordinator_submit(&params).await;
+                    agent.reply(id, result);
+                });
+            }
+            (Some("workspace/coordinator_consume"), Some(id)) => {
+                let agent = agent.clone();
+                prompts.spawn(async move {
+                    let result = agent.workspace_coordinator_consume(&params).await;
+                    agent.reply(id, result);
+                });
+            }
             (Some(method), Some(id)) => agent.reply(id, agent.handle(method, &params)),
             (Some("session/cancel"), None) => agent.cancel(&params),
             // Other notifications, and responses: this agent sends no requests of its own.
@@ -251,6 +265,7 @@ impl Agent {
                     "autoRepromptMax": self.args.auto_reprompt_max,
                     "derivativeFork": self.args.memory_enabled(),
                     "recursiveWorkspace": true,
+                    "asyncCoordinatorDefault": false,
                 }},
             })),
             "authenticate" => Ok(json!({})),
@@ -396,6 +411,55 @@ impl Agent {
             "revision": receipt["revision"],
         }))?;
         Ok(json!({"receipt": receipt, "workspace": state}))
+    }
+
+    async fn workspace_coordinator_submit(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let task_id = params
+            .get("taskId")
+            .or_else(|| params.get("task_id"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| RpcError::invalid("workspace/coordinator_submit requires taskId"))?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let mut session = session.lock().await;
+        let ws = session
+            .workspaces
+            .get_mut(task_id)
+            .ok_or_else(|| RpcError::new(-32002, format!("workspace not found: {task_id}"), "workspace_not_found"))?;
+        let receipt = ws.start_coordinator_job(id);
+        self.audit(id, json!({
+            "op": "workspace_coordinator_submit",
+            "task_id": task_id,
+            "status": receipt["status"],
+            "accepted": receipt["accepted"],
+            "snapshot_revision": receipt["snapshot_revision"],
+        }))?;
+        Ok(receipt)
+    }
+
+    async fn workspace_coordinator_consume(&self, params: &Value) -> Result<Value, RpcError> {
+        let id = session_id(params)?;
+        let task_id = params
+            .get("taskId")
+            .or_else(|| params.get("task_id"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| RpcError::invalid("workspace/coordinator_consume requires taskId"))?;
+        let session = self.sessions.lock().unwrap().get(id).cloned().ok_or_else(|| unknown_session(id))?;
+        let mut session = session.lock().await;
+        let ws = session
+            .workspaces
+            .get_mut(task_id)
+            .ok_or_else(|| RpcError::new(-32002, format!("workspace not found: {task_id}"), "workspace_not_found"))?;
+        let receipt = ws.consume_coordinator_packet(id, params);
+        self.audit(id, json!({
+            "op": "workspace_coordinator_consume",
+            "task_id": task_id,
+            "status": receipt["status"],
+            "accepted": receipt["accepted"],
+            "reason": receipt["reason"],
+            "fallback_to_cheap": receipt["fallback_to_cheap"],
+        }))?;
+        Ok(receipt)
     }
 
     async fn prompt(&self, params: &Value) -> Result<Value, RpcError> {

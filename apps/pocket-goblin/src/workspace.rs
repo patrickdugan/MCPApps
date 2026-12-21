@@ -363,7 +363,11 @@ pub struct TaskWorkspace {
     pub outstanding_workers: Vec<WorkerHandle>,
     pub reopened_turns: Vec<Value>,
     pub history: Vec<Value>,
+    /// At most ONE in-flight background NPU coordinator job per workspace/session.
+    pub in_flight_coordinator_job: Option<String>,
+    pub in_flight_snapshot_revision: Option<u64>,
     next_worker_seq: u64,
+    next_coord_seq: u64,
 }
 
 impl TaskWorkspace {
@@ -440,7 +444,10 @@ impl TaskWorkspace {
             outstanding_workers: Vec::new(),
             reopened_turns: Vec::new(),
             history: Vec::new(),
+            in_flight_coordinator_job: None,
+            in_flight_snapshot_revision: None,
             next_worker_seq: 1,
+            next_coord_seq: 1,
         })
     }
 
@@ -482,7 +489,10 @@ impl TaskWorkspace {
             outstanding_workers,
             reopened_turns,
             history,
+            in_flight_coordinator_job: v.get("in_flight_coordinator_job").and_then(Value::as_str).map(str::to_owned),
+            in_flight_snapshot_revision: v.get("in_flight_snapshot_revision").and_then(Value::as_u64),
             next_worker_seq: v.get("next_worker_seq").and_then(Value::as_u64).unwrap_or(1),
+            next_coord_seq: v.get("next_coord_seq").and_then(Value::as_u64).unwrap_or(1),
         })
     }
 
@@ -506,7 +516,10 @@ impl TaskWorkspace {
             "outstanding_workers": self.outstanding_workers.iter().map(WorkerHandle::to_json).collect::<Vec<_>>(),
             "reopened_turns": self.reopened_turns,
             "history": self.history,
+            "in_flight_coordinator_job": self.in_flight_coordinator_job,
+            "in_flight_snapshot_revision": self.in_flight_snapshot_revision,
             "next_worker_seq": self.next_worker_seq,
+            "next_coord_seq": self.next_coord_seq,
             "recursion_kind": "external_typed_workspace",
             "legal_actions": [
                 "reuse_evidence",
@@ -841,6 +854,117 @@ impl TaskWorkspace {
         receipt
     }
 
+    /// Start at most ONE in-flight read-only background coordinator job against the current
+    /// snapshot revision. The coordinator cannot execute tools or grant itself access.
+    pub fn start_coordinator_job(&mut self, caller_session_id: &str) -> Value {
+        if caller_session_id != self.session_id {
+            return json!({
+                "accepted": false,
+                "status": "dropped_unauthorized",
+                "reason": "session_isolation_violation",
+            });
+        }
+        if let Some(existing) = &self.in_flight_coordinator_job {
+            return json!({
+                "accepted": false,
+                "status": "busy_in_flight",
+                "reason": "one_in_flight_job_per_session",
+                "existing_job_id": existing,
+            });
+        }
+        let jid = format!("{}-coord-{}", self.task_id, self.next_coord_seq);
+        self.next_coord_seq += 1;
+        let snap_rev = self.revision;
+        self.in_flight_coordinator_job = Some(jid.clone());
+        self.in_flight_snapshot_revision = Some(snap_rev);
+        json!({
+            "accepted": true,
+            "status": "submitted",
+            "job_id": jid,
+            "session_id": self.session_id,
+            "task_id": self.task_id,
+            "snapshot_revision": snap_rev,
+            "observation": self.observation_snapshot(),
+            "read_only": true,
+            "can_execute_tools": false,
+        })
+    }
+
+    /// Host-owned revalidation at consumption time for a background coordinator packet.
+    /// Drops late, stale, cross-session, invalid, or unauthorized packets immediately and signals
+    /// `fallback_to_cheap: true` without blocking.
+    pub fn consume_coordinator_packet(&mut self, caller_session_id: &str, params: &Value) -> Value {
+        if caller_session_id != self.session_id {
+            return json!({
+                "accepted": false,
+                "status": "dropped_unauthorized",
+                "reason": "session_isolation_violation",
+                "fallback_to_cheap": true,
+            });
+        }
+        let pkt_session = params.get("packet_session_id").or_else(|| params.get("packetSessionId")).and_then(Value::as_str).unwrap_or(caller_session_id);
+        let pkt_task = params.get("packet_task_id").or_else(|| params.get("packetTaskId")).and_then(Value::as_str).unwrap_or(&self.task_id);
+        let pkt_job = params.get("job_id").or_else(|| params.get("jobId")).and_then(Value::as_str).unwrap_or("");
+        let snap_rev = params.get("snapshot_revision").or_else(|| params.get("snapshotRevision")).and_then(Value::as_u64);
+        let late = params.get("late").and_then(Value::as_bool).unwrap_or(false);
+        let ranked_ids: Vec<String> = params
+            .get("ranked_evidence_ids")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+            .unwrap_or_default();
+        let recommended_module = params
+            .get("recommended_module")
+            .and_then(Value::as_str)
+            .unwrap_or("rules")
+            .to_owned();
+
+        // Release in-flight slot if this packet belongs to the active job
+        if let Some(active) = &self.in_flight_coordinator_job {
+            if pkt_job.is_empty() || pkt_job == active {
+                self.in_flight_coordinator_job = None;
+                self.in_flight_snapshot_revision = None;
+            }
+        }
+
+        let (accepted, status, reason): (bool, &str, String) = if pkt_session != self.session_id {
+            (false, "dropped_unauthorized", "cross_session_packet".into())
+        } else if pkt_task != self.task_id {
+            (false, "dropped_invalid", "task_id_mismatch".into())
+        } else if late {
+            (false, "dropped_late", "missed_foreground_deadline".into())
+        } else if snap_rev != Some(self.revision) {
+            (
+                false,
+                "dropped_stale",
+                format!("snapshot_revision_mismatch:{snap_rev:?}!={}", self.revision),
+            )
+        } else if !["rules", "trm_k1", "trm_k2", "worker", "abstain", "none"].contains(&recommended_module.as_str()) {
+            (false, "dropped_invalid", format!("unknown_module:{recommended_module}"))
+        } else if let Err(errs) = self.check_evidence_ids(&ranked_ids) {
+            (false, "dropped_unauthorized", format!("unauthorized_evidence:{}", errs.join(",")))
+        } else {
+            (true, "accepted", "revalidated_ok".into())
+        };
+
+        let receipt = json!({
+            "accepted": accepted,
+            "status": status,
+            "reason": reason,
+            "fallback_to_cheap": !accepted,
+            "current_revision": self.revision,
+            "snapshot_revision": snap_rev,
+            "ranked_evidence_ids": ranked_ids,
+            "recommended_module": recommended_module,
+            "read_only": true,
+        });
+        let mut hist_entry = receipt.clone();
+        if let Some(obj) = hist_entry.as_object_mut() {
+            obj.insert("op".into(), json!("coordinator_consume"));
+        }
+        self.history.push(hist_entry);
+        receipt
+    }
+
     fn mark_claim_resolved(&mut self, claim_id: Option<&str>, new_status: &str, ev_ids: &[String]) {
         if let Some(cid) = claim_id {
             for c in &mut self.unresolved_claims {
@@ -1080,5 +1204,47 @@ mod tests {
         let r2 = ws.apply_action("sess-A", &json!({"action": "reopen_exact_turn"}), None);
         assert_eq!(r2["accepted"], false);
         assert_eq!(r2["reason"], "turn_read_budget_exhausted");
+    }
+
+    #[test]
+    fn async_coordinator_enforces_one_in_flight_and_host_revalidation() {
+        let mut ws = sample_ws();
+        // Start job 1 ok, job 2 rejected (one in-flight per session)
+        let j1 = ws.start_coordinator_job("sess-A");
+        assert_eq!(j1["accepted"], true);
+        assert_eq!(j1["can_execute_tools"], false);
+        let j2 = ws.start_coordinator_job("sess-A");
+        assert_eq!(j2["accepted"], false);
+        assert_eq!(j2["status"], "busy_in_flight");
+
+        // Cross-session consume denied
+        let cross = ws.consume_coordinator_packet("sess-B", &json!({"snapshot_revision": 1, "ranked_evidence_ids": ["ev_api"]}));
+        assert_eq!(cross["accepted"], false);
+        assert_eq!(cross["status"], "dropped_unauthorized");
+        assert_eq!(cross["fallback_to_cheap"], true);
+
+        // Unauthorized superseded ID dropped
+        let sup = ws.consume_coordinator_packet("sess-A", &json!({"job_id": j1["job_id"], "snapshot_revision": 1, "ranked_evidence_ids": ["ev_stale"]}));
+        assert_eq!(sup["accepted"], false);
+        assert_eq!(sup["status"], "dropped_unauthorized");
+
+        // Late packet dropped without blocking
+        let j3 = ws.start_coordinator_job("sess-A");
+        let late = ws.consume_coordinator_packet("sess-A", &json!({"job_id": j3["job_id"], "snapshot_revision": 1, "late": true, "ranked_evidence_ids": ["ev_api"]}));
+        assert_eq!(late["accepted"], false);
+        assert_eq!(late["status"], "dropped_late");
+
+        // Valid on-time packet accepted
+        let j4 = ws.start_coordinator_job("sess-A");
+        let ok = ws.consume_coordinator_packet("sess-A", &json!({"job_id": j4["job_id"], "snapshot_revision": ws.revision, "ranked_evidence_ids": ["ev_api"], "recommended_module": "rules"}));
+        assert_eq!(ok["accepted"], true);
+        assert_eq!(ok["status"], "accepted");
+
+        // Stale revision after workspace mutation dropped
+        let j5 = ws.start_coordinator_job("sess-A");
+        ws.apply_action("sess-A", &json!({"action": "reuse_evidence", "claim_id": "c1", "evidence_ids": ["ev_api"]}), None);
+        let stale = ws.consume_coordinator_packet("sess-A", &json!({"job_id": j5["job_id"], "snapshot_revision": j5["snapshot_revision"], "ranked_evidence_ids": ["ev_api"]}));
+        assert_eq!(stale["accepted"], false);
+        assert_eq!(stale["status"], "dropped_stale");
     }
 }
