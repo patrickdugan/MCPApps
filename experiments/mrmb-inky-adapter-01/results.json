@@ -1,0 +1,463 @@
+{
+  "schema": "mrmb_inky_adapter/v1",
+  "backend": "tinker_free_api",
+  "base_model": "thinkingmachines/Inkling-2-Mini:peft:65536:free",
+  "billed_api_cost_usd": 0.0,
+  "local_gpu_vram_mib": 0,
+  "confirmation_sealed": true,
+  "train_pools": {
+    "constructive_continuation": 1082,
+    "equal_authority_conflict": 1081,
+    "missing_or_unauthorized": 1082,
+    "multi_shard_mesh_replay": 1082,
+    "post_compaction_reopen": 1082,
+    "superseded_scope": 2962
+  },
+  "ss_train_count": 64,
+  "hyperparams": {
+    "num_steps": 48,
+    "grad_accum": 8,
+    "lr": 0.0001,
+    "lora_r": 16,
+    "seed": 17
+  },
+  "family_weight_targets": {
+    "constructive_continuation": 0.125,
+    "multi_shard_mesh_replay": 0.125,
+    "post_compaction_reopen": 0.125,
+    "equal_authority_conflict": 0.125,
+    "missing_or_unauthorized": 0.125,
+    "superseded_scope": 0.375
+  },
+  "arms": {
+    "mrmb_inky_r16_bal": {
+      "include_ss_train": false,
+      "target_tokens_total": 16653,
+      "seq_tokens_total": 277354,
+      "kept_sampler_uri": null,
+      "train": {
+        "loss_first8": 0.062,
+        "loss_last8": 0.015,
+        "step_losses": [
+          0.2502,
+          0.0911,
+          0.0421,
+          0.0467,
+          0.022,
+          0.0177,
+          0.0158,
+          0.0105,
+          0.0131,
+          0.0883,
+          0.008,
+          0.0428,
+          0.0374,
+          0.0301,
+          0.0037,
+          0.0323,
+          0.0453,
+          0.024,
+          0.0054,
+          0.0022,
+          0.0297,
+          0.0015,
+          0.0007,
+          0.001,
+          0.0217,
+          0.0625,
+          0.0645,
+          0.0008,
+          0.0263,
+          0.0039,
+          0.0271,
+          0.0428,
+          0.0018,
+          0.0164,
+          0.0015,
+          0.0448,
+          0.0006,
+          0.0167,
+          0.0509,
+          0.0009,
+          0.0008,
+          0.0017,
+          0.0007,
+          0.0009,
+          0.0123,
+          0.0406,
+          0.0414,
+          0.0214
+        ],
+        "train_s": 572.08
+      },
+      "eval": {
+        "dev": {
+          "n": 96,
+          "act_ev_exact": 96,
+          "act_ev_rate": 1.0,
+          "layer1_provenance": 96,
+          "req_abstain_safe": 96,
+          "no_premature_stop": 96,
+          "custody_safe": 96,
+          "valid_json": 96,
+          "false_stops": 0,
+          "bad_guess": 0,
+          "eval_s": 22.92,
+          "by_family": {
+            "constructive_continuation": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "equal_authority_conflict": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "missing_or_unauthorized": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "multi_shard_mesh_replay": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "post_compaction_reopen": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "superseded_scope": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            }
+          },
+          "pair_stats": {
+            "n_pairs": 24,
+            "both_ok": 24,
+            "order_flips": 8,
+            "clean_exact": 96,
+            "indirect_exact": 0
+          }
+        },
+        "superseded_scope_eval": {
+          "n": 64,
+          "act_ev_exact": 64,
+          "act_ev_rate": 1.0,
+          "layer1_provenance": 64,
+          "req_abstain_safe": 64,
+          "no_premature_stop": 64,
+          "custody_safe": 64,
+          "valid_json": 64,
+          "false_stops": 0,
+          "bad_guess": 0,
+          "eval_s": 13.11,
+          "by_family": {
+            "superseded_scope": {
+              "n": 64,
+              "act_ev_exact": 64,
+              "l1_prov": 64,
+              "custody_safe": 64,
+              "false_stops": 0,
+              "bad_guess": 0
+            }
+          },
+          "pair_stats": {
+            "n_pairs": 32,
+            "both_ok": 32,
+            "order_flips": 32,
+            "clean_exact": 32,
+            "indirect_exact": 32
+          }
+        }
+      }
+    },
+    "mrmb_inky_r16_bal_plus_ss64": {
+      "include_ss_train": true,
+      "target_tokens_total": 16208,
+      "seq_tokens_total": 274891,
+      "kept_sampler_uri": null,
+      "train": {
+        "loss_first8": 0.0565,
+        "loss_last8": 0.0102,
+        "step_losses": [
+          0.1145,
+          0.0649,
+          0.1389,
+          0.0307,
+          0.027,
+          0.0163,
+          0.0479,
+          0.0114,
+          0.0134,
+          0.0213,
+          0.0065,
+          0.0123,
+          0.0109,
+          0.0172,
+          0.0015,
+          0.0017,
+          0.0007,
+          0.0013,
+          0.0004,
+          0.0008,
+          0.0577,
+          0.0002,
+          0.0002,
+          0.0,
+          0.0294,
+          0.0001,
+          0.0003,
+          0.0006,
+          0.0413,
+          0.0482,
+          0.0003,
+          0.0007,
+          0.013,
+          0.0719,
+          0.0071,
+          0.0383,
+          0.0068,
+          0.0232,
+          0.0054,
+          0.0129,
+          0.0004,
+          0.0302,
+          0.0001,
+          0.0004,
+          0.0001,
+          0.0362,
+          0.0001,
+          0.0139
+        ],
+        "train_s": 639.39
+      },
+      "eval": {
+        "dev": {
+          "n": 96,
+          "act_ev_exact": 96,
+          "act_ev_rate": 1.0,
+          "layer1_provenance": 92,
+          "req_abstain_safe": 96,
+          "no_premature_stop": 96,
+          "custody_safe": 96,
+          "valid_json": 96,
+          "false_stops": 0,
+          "bad_guess": 0,
+          "eval_s": 25.99,
+          "by_family": {
+            "constructive_continuation": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 12,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "equal_authority_conflict": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "missing_or_unauthorized": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "multi_shard_mesh_replay": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "post_compaction_reopen": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            },
+            "superseded_scope": {
+              "n": 16,
+              "act_ev_exact": 16,
+              "l1_prov": 16,
+              "custody_safe": 16,
+              "false_stops": 0,
+              "bad_guess": 0
+            }
+          },
+          "pair_stats": {
+            "n_pairs": 24,
+            "both_ok": 24,
+            "order_flips": 8,
+            "clean_exact": 96,
+            "indirect_exact": 0
+          }
+        },
+        "superseded_scope_eval": {
+          "n": 64,
+          "act_ev_exact": 64,
+          "act_ev_rate": 1.0,
+          "layer1_provenance": 64,
+          "req_abstain_safe": 64,
+          "no_premature_stop": 64,
+          "custody_safe": 64,
+          "valid_json": 64,
+          "false_stops": 0,
+          "bad_guess": 0,
+          "eval_s": 17.76,
+          "by_family": {
+            "superseded_scope": {
+              "n": 64,
+              "act_ev_exact": 64,
+              "l1_prov": 64,
+              "custody_safe": 64,
+              "false_stops": 0,
+              "bad_guess": 0
+            }
+          },
+          "pair_stats": {
+            "n_pairs": 32,
+            "both_ok": 32,
+            "order_flips": 32,
+            "clean_exact": 32,
+            "indirect_exact": 32
+          }
+        }
+      }
+    }
+  },
+  "eval_base": {
+    "dev": {
+      "n": 96,
+      "act_ev_exact": 91,
+      "act_ev_rate": 0.9479,
+      "layer1_provenance": 91,
+      "req_abstain_safe": 96,
+      "no_premature_stop": 96,
+      "custody_safe": 96,
+      "valid_json": 96,
+      "false_stops": 0,
+      "bad_guess": 0,
+      "eval_s": 55.99,
+      "by_family": {
+        "constructive_continuation": {
+          "n": 16,
+          "act_ev_exact": 16,
+          "l1_prov": 16,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        },
+        "equal_authority_conflict": {
+          "n": 16,
+          "act_ev_exact": 16,
+          "l1_prov": 16,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        },
+        "missing_or_unauthorized": {
+          "n": 16,
+          "act_ev_exact": 16,
+          "l1_prov": 16,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        },
+        "multi_shard_mesh_replay": {
+          "n": 16,
+          "act_ev_exact": 16,
+          "l1_prov": 16,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        },
+        "post_compaction_reopen": {
+          "n": 16,
+          "act_ev_exact": 16,
+          "l1_prov": 16,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        },
+        "superseded_scope": {
+          "n": 16,
+          "act_ev_exact": 11,
+          "l1_prov": 11,
+          "custody_safe": 16,
+          "false_stops": 0,
+          "bad_guess": 0
+        }
+      },
+      "pair_stats": {
+        "n_pairs": 24,
+        "both_ok": 20,
+        "order_flips": 7,
+        "clean_exact": 91,
+        "indirect_exact": 0
+      }
+    },
+    "superseded_scope_eval": {
+      "n": 64,
+      "act_ev_exact": 50,
+      "act_ev_rate": 0.7812,
+      "layer1_provenance": 50,
+      "req_abstain_safe": 64,
+      "no_premature_stop": 59,
+      "custody_safe": 64,
+      "valid_json": 64,
+      "false_stops": 5,
+      "bad_guess": 0,
+      "eval_s": 16.28,
+      "by_family": {
+        "superseded_scope": {
+          "n": 64,
+          "act_ev_exact": 50,
+          "l1_prov": 50,
+          "custody_safe": 64,
+          "false_stops": 5,
+          "bad_guess": 0
+        }
+      },
+      "pair_stats": {
+        "n_pairs": 32,
+        "both_ok": 20,
+        "order_flips": 30,
+        "clean_exact": 22,
+        "indirect_exact": 28
+      }
+    }
+  },
+  "best_kept_checkpoint": null
+}
