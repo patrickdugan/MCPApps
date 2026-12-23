@@ -1,0 +1,13 @@
+{
+  "schema": "mrmb.v1.4.basil_npu_probe",
+  "model": "Rhine-AI/basil-1b (Q4_1/Q8_0, AMD XDNA2 NPU, n_loops=2, gated_of)",
+  "local_gpu_vram_mib": 0,
+  "load_s": 4.21,
+  "episode_probed": "klc_ev_p00_wait (~10.9K tokens)",
+  "status": "TIMED_OUT_BEFORE_FIRST_EPISODE_COMPLETE",
+  "elapsed_before_stop_s": 300.0,
+  "inky_fg_p50_s": 2.8285,
+  "slowdown_vs_inky_p50": ">106x",
+  "delivered_before_inky_needs_it": false,
+  "conclusion": "Frozen basil-1b-npu loaded cleanly in 4.21s (0 MiB GPU VRAM), but could not finish even one raw ~11K workspace episode within 300s (>106x slower than Inky's 2.83s p50). Cannot serve raw 11K pre-Inky context delivery on XDNA2."
+}
