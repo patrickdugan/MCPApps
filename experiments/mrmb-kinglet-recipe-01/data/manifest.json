@@ -1,0 +1,32 @@
+{
+  "schema": "mrmb.v1.3.kinglet_recipe.manifest",
+  "splits": {
+    "train": {
+      "file": "train_streams.jsonl",
+      "n_streams": 192,
+      "n_steps": 528,
+      "n_wait": 240,
+      "n_abstain": 96,
+      "n_ready": 192,
+      "sha256": "e6b10245879769318258de9c745536300f1e1cef657babe21f0d8a7ab2eca82b"
+    },
+    "dev": {
+      "file": "dev_streams.jsonl",
+      "n_streams": 64,
+      "n_steps": 176,
+      "n_wait": 80,
+      "n_abstain": 32,
+      "n_ready": 64,
+      "sha256": "bd02439d592070540e2acd26470da7d0e43e3ee668453117024ad39554bffd25"
+    },
+    "sealed_eval": {
+      "file": "sealed_eval_streams.jsonl",
+      "n_streams": 128,
+      "n_steps": 352,
+      "n_wait": 160,
+      "n_abstain": 64,
+      "n_ready": 128,
+      "sha256": "823ef8da3c1545f40629835f8a0790e589aaa07d64d659d8e281edd94008ce35"
+    }
+  }
+}
